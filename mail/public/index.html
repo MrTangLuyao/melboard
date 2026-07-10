@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>邮件服务 · 墨大树洞</title>
+  <link rel="stylesheet" href="/admin/app.css?v=2">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">墨大树洞</p>
+        <h1>邮件服务</h1>
+      </div>
+      <button id="logout" class="quiet" type="button" hidden>退出</button>
+    </header>
+
+    <section id="loginView" class="login-view">
+      <form id="loginForm" class="login-form">
+        <h2>管理登录</h2>
+        <p>登录后可以配置发件身份并发送测试邮件。</p>
+        <label>
+          管理密码
+          <input id="password" type="password" autocomplete="current-password" required>
+        </label>
+        <button class="primary" type="submit">登录</button>
+        <p id="loginStatus" class="status" aria-live="polite"></p>
+      </form>
+    </section>
+
+    <section id="dashboard" hidden>
+      <section class="summary" aria-label="服务状态">
+        <div><span>提供方</span><strong id="provider">—</strong></div>
+        <div><span>区域</span><strong id="region">—</strong></div>
+        <div><span>允许收件域名</span><strong id="domains">—</strong></div>
+      </section>
+
+      <section class="section-grid">
+        <form id="senderForm" class="section">
+          <div class="section-title">
+            <h2>发件身份</h2>
+            <p>域名须先在邮件提供方完成验证。</p>
+          </div>
+          <label>
+            显示名称
+            <input id="fromName" type="text" maxlength="60" required>
+          </label>
+          <label>
+            发件地址
+            <input id="fromAddress" type="email" placeholder="noreply@melboard.org" required>
+          </label>
+          <button class="primary" type="submit">保存</button>
+          <p id="senderStatus" class="status" aria-live="polite"></p>
+        </form>
+
+        <form id="testForm" class="section">
+          <div class="section-title">
+            <h2>投递测试</h2>
+            <p>发送固定测试验证码，不会保存收件邮箱。</p>
+          </div>
+          <label>
+            收件地址
+            <input id="testEmail" type="email" placeholder="name@student.unimelb.edu.au" required>
+          </label>
+          <button class="secondary" type="submit">发送测试邮件</button>
+          <p id="testStatus" class="status" aria-live="polite"></p>
+        </form>
+      </section>
+
+      <section class="section events-section">
+        <div class="section-title events-title">
+          <div>
+            <h2>最近投递</h2>
+            <p>仅显示不可逆收件标识，不记录邮箱与验证码。</p>
+          </div>
+          <button id="refresh" class="quiet" type="button">刷新</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>时间</th><th>类型</th><th>收件标识</th><th>结果</th></tr></thead>
+            <tbody id="events"></tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+  </main>
+  <script src="/admin/app.js?v=2"></script>
+</body>
+</html>

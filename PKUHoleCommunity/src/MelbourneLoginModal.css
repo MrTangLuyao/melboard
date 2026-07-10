@@ -1,0 +1,365 @@
+.mel-login-mask {
+  --mel-surface-radius: 24px;
+  --mel-control-radius: 999px;
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  background: rgba(23, 32, 34, 0.32);
+  backdrop-filter: blur(12px);
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  animation: mel-login-mask-in 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.mel-login-card {
+  width: min(420px, 100%);
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  background: #fff;
+  border: 1px solid #dce4e3;
+  border-radius: var(--mel-surface-radius);
+  box-shadow: 0 24px 90px rgba(23, 32, 34, 0.24);
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  transform-origin: 50% calc(50% + 24px);
+  animation: mel-login-card-in 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.mel-login-main {
+  position: relative;
+  padding: 30px 28px 26px;
+  text-align: left;
+}
+
+.mel-login-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+  color: #172022;
+  font-size: 16px;
+  font-weight: 850;
+}
+
+.mel-login-brand img {
+  width: 42px;
+  height: 42px;
+  display: block;
+  border-radius: var(--mel-control-radius);
+}
+
+.mel-login-main h1 {
+  font-size: 28px;
+  line-height: 1.12;
+  letter-spacing: 0;
+  color: #172022;
+  margin: 0;
+  font-weight: 850;
+}
+
+.mel-login-sub {
+  font-size: 14px;
+  line-height: 1.55;
+  color: #6f7a80;
+  margin: 8px 0 18px;
+}
+
+.mel-login-main label {
+  display: block;
+  font-size: 13px;
+  font-weight: 760;
+  margin: 13px 0 6px;
+  color: #6f7a80;
+}
+
+.mel-login-main input,
+.mel-login-main textarea {
+  width: 100%;
+  min-height: 46px;
+  border: 1px solid #c7d2d0;
+  border-radius: var(--mel-control-radius);
+  padding: 10px 13px;
+  font-size: 14px;
+  outline: none;
+  background: #fff !important;
+  color: #172022 !important;
+}
+
+.mel-login-main textarea {
+  height: auto;
+  min-height: 80px;
+  border-radius: var(--mel-surface-radius);
+}
+
+.mel-login-main input::placeholder,
+.mel-login-main textarea::placeholder {
+  color: #9aa5a8 !important;
+}
+
+.mel-login-main input:focus,
+.mel-login-main textarea:focus {
+  border-color: #145f63;
+  box-shadow: 0 0 0 4px rgba(20, 95, 99, 0.12);
+}
+
+.mel-login-code-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 78px;
+  gap: 8px;
+}
+
+.mel-login-code-row button {
+  min-height: 46px;
+  margin: 0 !important;
+  border: 1px solid #c7d2d0 !important;
+  border-radius: var(--mel-control-radius);
+  background: #fff !important;
+  color: #145f63 !important;
+  font-weight: 800 !important;
+  cursor: pointer;
+}
+
+.mel-login-code-row button:hover {
+  background: #f4f8f7 !important;
+}
+
+.mel-login-code-row button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.mel-login-submit {
+  width: 100%;
+  min-height: 48px;
+  margin: 20px 0 0 !important;
+  padding: 0;
+  border: 0;
+  border-radius: var(--mel-control-radius);
+  background: #145f63 !important;
+  color: #fff !important;
+  font-size: 16px;
+  font-weight: 850 !important;
+  cursor: pointer;
+}
+
+.mel-login-submit:hover {
+  background: #0e4f53 !important;
+}
+
+.mel-login-submit:disabled {
+  opacity: 0.6;
+}
+
+.mel-login-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0 !important;
+  border-radius: var(--mel-control-radius);
+  background: #f3f5f4 !important;
+  color: #172022 !important;
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+  z-index: 2;
+}
+
+.mel-login-close:hover {
+  background: #d8ebec !important;
+  color: #145f63 !important;
+}
+
+.mel-login-nav {
+  margin-top: 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  color: #6f7a80;
+  font-size: 13px;
+}
+
+.mel-login-nav-row {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+}
+
+.mel-login-nav button {
+  border: 0 !important;
+  background: transparent !important;
+  padding: 0;
+  margin: 0 !important;
+  color: #145f63 !important;
+  font: inherit;
+  cursor: pointer;
+  font-weight: 850 !important;
+}
+
+.mel-login-error {
+  color: #b4233c;
+  font-size: 13px;
+  margin: 9px 0 0;
+}
+
+.mel-login-notice {
+  color: #145f63;
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 9px 0 0;
+}
+
+.mel-login-privacy {
+  padding: 10px 12px;
+  border-radius: var(--mel-surface-radius);
+  background: #f8faf9;
+  color: #6f7a80;
+  font-size: 12px;
+  line-height: 1.55;
+  margin: 12px 0 0;
+}
+
+@keyframes mel-login-mask-in {
+  from {
+    opacity: 0;
+    backdrop-filter: blur(0);
+  }
+}
+
+@keyframes mel-login-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.965);
+  }
+  72% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.004);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.root-dark-mode .mel-login-mask {
+  background: rgba(0, 0, 0, 0.4);
+}
+
+.root-dark-mode .mel-login-card {
+  background: hsl(0, 0%, 16%);
+  border-color: hsl(0, 0%, 30%);
+  box-shadow: 0 24px 90px rgba(0, 0, 0, 0.52);
+}
+
+.root-dark-mode .mel-login-brand,
+.root-dark-mode .mel-login-main h1 {
+  color: hsl(0, 0%, 93%);
+}
+
+.root-dark-mode .mel-login-sub,
+.root-dark-mode .mel-login-main label,
+.root-dark-mode .mel-login-nav,
+.root-dark-mode .mel-login-privacy {
+  color: #aab2be;
+}
+
+.root-dark-mode .mel-login-main input,
+.root-dark-mode .mel-login-main textarea {
+  background: hsl(0, 0%, 22%) !important;
+  border-color: hsl(0, 0%, 34%);
+  color: hsl(0, 0%, 93%) !important;
+}
+
+.root-dark-mode .mel-login-code-row button,
+.root-dark-mode .mel-login-close {
+  background: hsl(0, 0%, 24%) !important;
+  border-color: hsl(0, 0%, 34%) !important;
+  color: #8bd6dc !important;
+}
+
+.root-dark-mode .mel-login-privacy {
+  background: hsl(0, 0%, 20%);
+}
+
+body.redesign-ui.root-dark-mode .mel-login-mask {
+  background: rgba(0, 0, 0, 0.45);
+}
+
+body.redesign-ui.root-dark-mode .mel-login-card {
+  background: #191f21;
+  border-color: #30383b;
+  box-shadow: 0 24px 90px rgba(0, 0, 0, 0.45);
+}
+
+body.redesign-ui.root-dark-mode .mel-login-brand,
+body.redesign-ui.root-dark-mode .mel-login-main h1 {
+  color: #f3f6f7;
+}
+
+body.redesign-ui.root-dark-mode .mel-login-sub,
+body.redesign-ui.root-dark-mode .mel-login-main label,
+body.redesign-ui.root-dark-mode .mel-login-nav,
+body.redesign-ui.root-dark-mode .mel-login-privacy {
+  color: #a7b0b5;
+}
+
+body.redesign-ui.root-dark-mode .mel-login-main input,
+body.redesign-ui.root-dark-mode .mel-login-main textarea {
+  background: #151a1c !important;
+  border-color: #3b4649;
+  color: #f3f6f7 !important;
+}
+
+body.redesign-ui.root-dark-mode .mel-login-code-row button,
+body.redesign-ui.root-dark-mode .mel-login-close {
+  background: #20282b !important;
+  border-color: #3b4649 !important;
+  color: #8bd6dc !important;
+}
+
+body.redesign-ui.root-dark-mode .mel-login-privacy {
+  background: #151a1c;
+}
+
+@media (max-width: 650px) {
+  .mel-login-mask {
+    padding: 12px;
+  }
+  .mel-login-card {
+    width: 100%;
+    transform-origin: 50% 100%;
+    animation-name: mel-login-sheet-in;
+  }
+  .mel-login-main {
+    padding: 28px 22px 24px;
+  }
+  .mel-login-close {
+    top: 14px;
+    right: 14px;
+  }
+}
+
+@keyframes mel-login-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(48px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mel-login-mask,
+  .mel-login-card {
+    animation: none;
+  }
+}

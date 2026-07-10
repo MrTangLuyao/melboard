@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>注册 · 墨大树洞</title>
+  <script>
+    var t = new URLSearchParams(location.search).get('theme') || 'light';
+    if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t;
+  </script>
+  <link href="/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
+  <link href="/app.css" rel="stylesheet">
+</head>
+<body>
+  <main class="auth-shell">
+    <div class="auth-form">
+      <h2>创建账户</h2>
+      <p class="auth-sub">用你的 Unimelb 邮箱注册。</p>
+      <p class="auth-privacy">我们希望在不远的将来抛弃掉邮箱注册，从而彻底保证树洞的匿名性；但是目前这是最好的验证方式。我们承诺绝不会泄露学生邮箱和隐私信息。</p>
+      <form data-auth="register">
+        <label class="form-label">Unimelb 邮箱</label>
+        <input class="form-control form-control-lg" name="email" type="email" placeholder="name@student.unimelb.edu.au" required>
+        <label class="form-label">设置密码</label>
+        <input class="form-control form-control-lg" name="password" type="password" placeholder="至少 8 位" required>
+        <div class="form-text">需同时包含大写、小写字母和数字。</div>
+        <label class="form-label">邮箱验证码</label>
+        <div class="verification-row">
+          <input class="form-control form-control-lg" name="verificationCode" type="text" placeholder="输入邮件中的验证码">
+          <button class="btn btn-code" type="button" data-send-code="register">发送</button>
+        </div>
+        <button class="btn btn-forest btn-lg w-100" type="submit">注册并进入树洞</button>
+        <p class="form-message"></p>
+      </form>
+      <div class="auth-links">
+        <div class="auth-links-row"><span>已有账户？</span><a href="/">返回登录</a></div>
+        <div class="auth-links-row advanced-token-link"><a href="/token.html">使用 User Token 登录</a></div>
+      </div>
+    </div>
+  </main>
+  <script src="/config.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

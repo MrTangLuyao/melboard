@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>导入 Token · 墨大树洞</title>
+  <script>
+    var t = new URLSearchParams(location.search).get('theme') || 'light';
+    if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t;
+  </script>
+  <link href="/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
+  <link href="/app.css" rel="stylesheet">
+</head>
+<body>
+  <main class="auth-shell">
+    <div class="auth-form">
+      <h2>导入 User Token</h2>
+      <p class="auth-sub">粘贴来自已有设备的 Token。</p>
+      <form data-auth="token">
+        <label class="form-label">User Token</label>
+        <textarea class="form-control form-control-lg" name="token" rows="4" placeholder="粘贴 Token" required></textarea>
+        <button class="btn btn-forest btn-lg w-100" type="submit">导入并进入树洞</button>
+        <p class="form-message"></p>
+      </form>
+      <div class="auth-links">
+        <div class="auth-links-row"><a href="/">返回登录</a><span>·</span><a href="/register.html">创建账户</a></div>
+      </div>
+    </div>
+  </main>
+  <script src="/config.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

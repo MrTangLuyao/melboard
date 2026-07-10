@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>登录 · 墨大树洞</title>
+  <script>
+    // 显式 ?theme=dark/light 覆盖；否则由 CSS 跟随系统深色模式
+    var t = new URLSearchParams(location.search).get('theme') || 'light';
+    if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t;
+  </script>
+  <link href="/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
+  <link href="/app.css" rel="stylesheet">
+</head>
+<body>
+  <main class="auth-shell">
+    <div class="auth-form">
+      <h2>欢迎来到墨大树洞</h2>
+      <p class="auth-sub">登录以继续浏览和参与讨论。</p>
+      <form data-auth="login">
+        <label class="form-label">Unimelb 邮箱</label>
+        <input class="form-control form-control-lg" name="email" type="email" placeholder="name@student.unimelb.edu.au" required>
+        <label class="form-label">密码</label>
+        <input class="form-control form-control-lg" name="password" type="password" placeholder="输入密码" required>
+        <button class="btn btn-forest btn-lg w-100" type="submit">登录</button>
+        <p class="form-message"></p>
+      </form>
+      <div class="auth-links">
+        <div class="auth-links-row"><span>还没有账户？</span><a href="/register.html">创建账户</a></div>
+        <div class="auth-links-row advanced-token-link"><a href="/token.html">使用 User Token 登录</a></div>
+      </div>
+    </div>
+  </main>
+  <script src="/config.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

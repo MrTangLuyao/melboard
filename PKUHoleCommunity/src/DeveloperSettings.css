@@ -1,0 +1,283 @@
+.plana-developer-trigger,
+.plana-developer-dialog button,
+.plana-developer-dialog input {
+  box-sizing: border-box;
+  font: inherit;
+}
+
+.plana-developer-trigger {
+  position: fixed;
+  z-index: 10020;
+  top: max(16px, env(safe-area-inset-top));
+  right: max(16px, env(safe-area-inset-right));
+  min-width: 92px;
+  height: 44px;
+  margin: 0;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: #145f63;
+  color: #fff;
+  box-shadow: 0 12px 30px rgba(15, 42, 45, 0.2);
+  cursor: pointer;
+  font-weight: 750;
+  line-height: 44px;
+  animation: plana-developer-entry 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.plana-developer-trigger:hover,
+.root-dark-mode .plana-developer-trigger,
+.root-dark-mode .plana-developer-trigger:hover {
+  background: #145f63;
+  color: #fff;
+}
+
+.plana-developer-overlay {
+  position: fixed;
+  z-index: 10030;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(20, 30, 32, 0.48);
+  backdrop-filter: blur(12px);
+  animation: plana-developer-fade 300ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.plana-developer-dialog {
+  position: relative;
+  width: min(520px, 100%);
+  max-height: min(760px, calc(100dvh - 48px));
+  overflow: auto;
+  padding: 32px;
+  border: 0;
+  border-radius: 24px;
+  background: #fff;
+  color: #172022;
+  box-shadow: 0 28px 80px rgba(9, 22, 24, 0.24);
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  animation: plana-developer-dialog-in 440ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.plana-developer-dialog header {
+  padding-right: 56px;
+}
+
+.plana-developer-dialog h2 {
+  margin: 0 0 4px;
+  color: inherit;
+  font-size: 30px;
+  letter-spacing: 0;
+  line-height: 1.2;
+}
+
+.plana-developer-dialog header p {
+  margin: 0 0 26px;
+  color: #6f7a80;
+  font-size: 14px;
+}
+
+.plana-developer-close {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: #edf3f2;
+  color: #145f63;
+  cursor: pointer;
+  font-size: 25px;
+  line-height: 44px;
+}
+
+.plana-developer-field {
+  display: block;
+  margin-top: 20px;
+}
+
+.plana-developer-field b,
+.plana-developer-field > span {
+  display: block;
+}
+
+.plana-developer-field b {
+  margin-bottom: 3px;
+  font-size: 16px;
+}
+
+.plana-developer-field > span {
+  margin-bottom: 9px;
+  color: #6f7a80;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.plana-developer-dialog input {
+  width: 100%;
+  height: 52px;
+  margin: 0;
+  padding: 0 16px;
+  border: 1px solid #c7d2d0;
+  border-radius: 999px;
+  outline: none;
+  background: #f8faf9;
+  color: #172022;
+  line-height: normal;
+}
+
+.plana-developer-dialog input:focus {
+  border-color: #145f63;
+  box-shadow: 0 0 0 4px rgba(20, 95, 99, 0.12);
+}
+
+.plana-developer-number {
+  position: relative;
+}
+
+.plana-developer-number input {
+  padding-right: 72px;
+}
+
+.plana-developer-number > span {
+  position: absolute;
+  top: 50%;
+  right: 18px;
+  color: #6f7a80;
+  font-size: 13px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.plana-developer-current {
+  margin-top: 20px;
+  padding: 13px 15px;
+  border-radius: 16px;
+  background: #edf3f2;
+  color: #5d696e;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.plana-developer-current code {
+  color: #145f63;
+}
+
+.plana-developer-status {
+  margin: 14px 0 0;
+  color: #b4233c;
+  font-size: 13px;
+}
+
+.plana-developer-dialog footer {
+  display: grid;
+  grid-template-columns: 1fr 1.45fr;
+  gap: 10px;
+  margin-top: 26px;
+}
+
+.plana-developer-dialog footer button {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 52px;
+  margin: 0;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  font-weight: 750;
+  line-height: 1.2;
+}
+
+body .plana-developer-dialog footer button.plana-developer-secondary {
+  background: #edf3f2;
+  color: #145f63;
+}
+
+body .plana-developer-dialog footer button.plana-developer-primary {
+  background: #145f63;
+  color: #fff;
+}
+
+body .plana-developer-dialog footer button.plana-developer-primary:hover {
+  background: #0e4f53;
+  color: #fff;
+}
+
+.root-dark-mode .plana-developer-dialog {
+  background: #171e20;
+  color: #f1f5f4;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.48);
+}
+
+.root-dark-mode .plana-developer-dialog header p,
+.root-dark-mode .plana-developer-field > span,
+.root-dark-mode .plana-developer-number > span {
+  color: #aab4b7;
+}
+
+.root-dark-mode .plana-developer-dialog input {
+  border-color: #354245;
+  background: #20292b;
+  color: #f1f5f4;
+}
+
+.root-dark-mode .plana-developer-close,
+.root-dark-mode .plana-developer-current {
+  background: #253234;
+  color: #9bd8db;
+}
+
+body.root-dark-mode .plana-developer-dialog footer button.plana-developer-secondary {
+  background: #253234;
+  color: #9bd8db;
+}
+
+.root-dark-mode .plana-developer-current code {
+  color: #9bd8db;
+}
+
+@keyframes plana-developer-entry {
+  from { opacity: 0; transform: translateY(-10px) scale(0.94); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes plana-developer-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes plana-developer-dialog-in {
+  from { opacity: 0; transform: translateY(28px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (max-width: 560px) {
+  .plana-developer-overlay {
+    align-items: end;
+    padding: 12px;
+  }
+
+  .plana-developer-dialog {
+    width: 100%;
+    max-height: calc(100dvh - 24px);
+    padding: 28px 22px max(22px, env(safe-area-inset-bottom));
+  }
+
+  .plana-developer-dialog footer {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plana-developer-trigger,
+  .plana-developer-overlay,
+  .plana-developer-dialog {
+    animation-duration: 1ms;
+  }
+}

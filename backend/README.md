@@ -1,0 +1,50 @@
+# 墨大树洞后端
+
+基于 Node.js 内置 SQLite 的轻量后端，提供账号、树洞、回复、关注、消息、举报、封禁和公告接口。
+
+## 本地启动
+
+需要 Node.js 26 或更高版本。
+
+```bash
+cd backend
+PLANA_JWT_SECRET="$(openssl rand -hex 32)" node server.js
+```
+
+默认监听 `http://localhost:8000`，运行数据保存在 `backend/data/`。该目录中的数据库和上传内容不会被 Git 跟踪。
+
+本地调试时如需跳过邮箱验证码，可显式加入：
+
+```bash
+PLANA_EMAIL_VERIFICATION_OPTIONAL=1 PLANA_EMAIL_DEV_CODE=1 node server.js
+```
+
+这两个开关在 `NODE_ENV=production` 时始终无效。
+
+## 配置
+
+参考 [`.env.example`](.env.example)。服务本身不会自动读取 `.env`，请通过 systemd、Docker、进程管理器或 shell 注入环境变量。
+
+- `PORT`：监听端口，默认 `8000`
+- `HOST`：监听地址，默认 `0.0.0.0`
+- `PLANA_DB_PATH`：SQLite 文件路径
+- `PLANA_DATA_DIR`：数据库及上传目录
+- `PLANA_FRONTEND_URL`：前端公开地址
+- `PLANA_JWT_SECRET`：Token 签名密钥；生产环境至少 32 个字符
+- `PLANA_EMAIL_LOOKUP_SECRET`：邮箱不可逆索引密钥；生产环境至少 32 个字符，投入使用后不得随意更换
+- `PLANA_EMAIL_DOMAIN_ALLOWLIST`：除墨大域名外允许注册的完整域名，例如 `melboard.com`
+- `PLANA_ADMIN_EMAILS`：授予管理员权限的精确邮箱列表；域名白名单本身不会授予权限
+- `PLANA_MAIL_SERVICE_URL`：独立邮件服务地址，例如 `http://127.0.0.1:8010`
+- `PLANA_MAIL_INTERNAL_SECRET`：后端与邮件服务共享的内部鉴权密钥
+- `PLANA_EMAIL_VERIFICATION_OPTIONAL`：仅开发环境可设为 `1`，允许验证码留空
+- `PLANA_EMAIL_DEV_CODE`：仅开发环境可设为 `1`，在接口响应中返回验证码
+
+## 邮箱验证码
+
+验证码的生成、哈希保存、有效期、尝试次数和校验已经实现，真实投递由 [`../mail`](../mail) 服务承担。生产环境必须配置邮件服务；后端不会把验证码写入日志。
+
+用户邮箱只以 HMAC 索引保存在数据库中，管理接口不会返回邮箱。默认允许 `unimelb.edu.au` 及其子域名注册；额外白名单只接受完整域名匹配，不接受相似后缀。管理员权限必须再通过 `PLANA_ADMIN_EMAILS` 精确授予。
+
+## 数据
+
+首次启动会自动创建空数据库，不会写入演示用户、帖子或公告。备份时应同时备份 SQLite 数据库和 `uploads/`；恢复前应先停止服务。

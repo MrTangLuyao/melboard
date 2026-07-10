@@ -1,0 +1,39 @@
+/* 全站「涟漪」效果（移植自个人主页 MrTangLuyao/homepage）。
+   仅样式：动画 + 涟漪节点外观。宿主只会被临时加上 position:relative，
+   裁剪交给下面这层绝对定位的 .lui-ripple-layer，宿主自身 overflow/display 不变，
+   避免按钮（inline-block）因 overflow:hidden 改变基线而「按下变高」。 */
+@keyframes lui-ripple {
+  to {
+    transform: scale(4);
+    opacity: 0;
+  }
+}
+
+/* 裁剪层：铺满宿主、自己负责裁剪，绝对定位所以不参与宿主布局，不会撑高任何东西 */
+.lui-ripple-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  overflow: hidden;
+  border-radius: inherit; /* 跟随宿主圆角裁剪 */
+  pointer-events: none;
+}
+
+.lui-ripple {
+  position: absolute;
+  border-radius: 50%;
+  transform: scale(0);
+  pointer-events: none;
+  /* 跟随宿主文字色：深色背景上是浅涟漪、浅色背景上是深涟漪，都能看清 */
+  background-color: currentColor;
+  opacity: 0.22;
+  animation: lui-ripple 720ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lui-ripple {
+    display: none;
+  }
+}

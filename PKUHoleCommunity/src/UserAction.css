@@ -1,0 +1,133 @@
+.login-form p {
+    margin: 1em 0;
+    text-align: center;
+}
+.login-form button {
+    width: 6rem;
+}
+
+.classic-entry-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: .5em 2em;
+}
+
+.classic-entry-actions a {
+    display: inline-flex;
+    align-items: center;
+}
+
+.reply-form {
+    display: flex;
+    align-items: stretch;
+    gap: .4rem;
+}
+.reply-sticky {
+    position: sticky;
+    bottom: 0;
+}
+
+.reply-form textarea {
+    resize: vertical;
+    flex: 1;
+    min-height: 2em;
+    height: 4em;
+}
+.reply-form button {
+    flex: 0 0 3.2em;
+    margin: 0;
+    display: grid;
+    place-items: center;
+}
+
+.post-form-bar {
+    line-height: 2em;
+    display: flex;
+    margin-bottom: .5em;
+}
+.post-form-bar label {
+    flex: 1;
+}
+.post-form-bar input[type=file] {
+    border: 0;
+    padding: 0 0 0 .5em;
+}
+@media screen and (max-width: 580px) {
+    .post-form-bar input[type=file] {
+        width: 120px;
+    }
+}
+.post-form-bar button {
+    flex: 0 0 8em;
+    margin-right: 0;
+}
+.post-form-img-tip {
+    font-size: small;
+    margin-top: -.5em;
+    margin-bottom: .5em;
+}
+.post-form textarea {
+    resize: vertical;
+    width: 100%;
+    min-height: 5em;
+    height: 20em;
+}
+.post-form-tag {
+    margin-bottom: .5em;
+}
+.post-form-tag input {
+    width: 100%;
+    box-sizing: border-box;
+    margin-bottom: .4em;
+    padding: .3em .5em;
+}
+.post-form-tag-chip {
+    display: inline-block;
+    margin: 0 .35em .35em 0;
+    padding: 0 .5em;
+    font-size: small;
+    line-height: 1.7;
+    border-radius: 3px;
+    border: 1px solid #000e46;
+    color: #000e46;
+    cursor: pointer;
+}
+.post-form-tag-chip:hover {
+    background-color: rgba(0, 14, 70, .08);
+}
+.post-form-tag-chip-active,
+.post-form-tag-chip-active:hover {
+    color: white;
+    background-color: #000e46;
+}
+.root-dark-mode .post-form-tag-chip {
+    border-color: #6f86d6;
+    color: #9fb3e8;
+}
+.root-dark-mode .post-form-tag-chip-active {
+    color: white;
+    background-color: #00062d;
+}
+
+.life-info-table {
+    width: 100%;
+    margin: auto;
+}
+@media screen and (min-width: 375px) {
+    .life-info-table {
+        width: 315px;
+    }
+}
+.life-info-table td {
+    padding: .25em;
+}
+.life-info-table td:nth-child(1) {
+    font-weight: bold;
+    text-align: right;
+}
+
+.life-info-error a {
+    --var-link-color: hsl(25,100%,45%);
+}

@@ -1,0 +1,107 @@
+body {
+    background-size: cover;
+    user-select: none;
+    background-color: #333;
+}
+
+body.root-dark-mode {
+    background-color: black;
+}
+
+html::-webkit-scrollbar {
+    display: none;
+}
+html {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+:root {
+    --var-link-color: #000e46;
+    /* Material 风格：hover 主要靠这层很淡的 state layer 底色；阴影只用一层很柔的 elevation-1 */
+    --var-hover-bg: rgba(0,0,0,.06);
+    --var-hover-shadow: 0 1px 3px rgba(0,0,0,.14);
+}
+.root-dark-mode {
+    --var-hover-bg: rgba(255,255,255,.10);
+    --var-hover-shadow: 0 1px 3px rgba(0,0,0,.4);
+}
+.root-dark-mode .left-container, .root-dark-mode .sidebar, .root-dark-mode .sidebar-title, .root-dark-mode .balance-popover {
+    --var-link-color: #9bf;
+}
+
+a {
+    color: var(--var-link-color);
+}
+/* Material 风格：鼠标移到「能点的地方」时铺一层很淡的 state layer 底色（不加投影），
+   取代旧的底部下划线。padding 撑出底色呼吸感，等量负 margin 抵消避免相邻文字位移；
+   box-decoration-break 让换行的长链接每段都有独立圆角底色。 */
+a:not(.no-underline) {
+    border-radius: 5px;
+    transition: background-color .14s ease;
+    /* 把 padding/负 margin 常驻在基础态，hover 只改底色，避免 hover 时盒子变大导致图标/文字位移 */
+    padding: .12em .4em;
+    margin: 0 -.4em;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+}
+a:not(.no-underline):hover {
+    background-color: var(--var-hover-bg);
+}
+
+input, textarea {
+    border-radius: 5px;
+    border: 1px solid black;
+    outline: none;
+    margin: 0;
+}
+input {
+    padding: 0 1em;
+    line-height: 2em;
+}
+
+audio {
+    vertical-align: middle;
+}
+
+button, .button {
+    color: black;
+    background-color: rgba(235,235,235,.5);
+    border-radius: 5px;
+    text-align: center;
+    border: 1px solid black;
+    line-height: 2em;
+    margin: 0 .5rem;
+    transition: background-color .14s ease, box-shadow .14s ease;
+}
+
+.root-dark-mode button, .root-dark-mode .button {
+    background-color: hsl(0,0%,30%);
+    color: var(--foreground-dark);
+}
+
+button:hover, .button:hover {
+    background-color: rgba(255,255,255,.7);
+    box-shadow: var(--var-hover-shadow);
+}
+
+.root-dark-mode button:hover, .root-dark-mode .button:hover {
+    background-color: hsl(0,0%,40%);
+}
+
+button:disabled, .button:disabled {
+    background-color: rgba(128,128,128,.5);
+}
+
+.root-dark-mode button:disabled, .root-dark-mode .button:disabled {
+    background-color: hsl(0,0%,20%);
+    color: hsl(0,0%,60%);
+}
+
+.root-dark-mode input:not([type=file]), .root-dark-mode textarea {
+    background-color: hsl(0,0%,30%);
+    color: var(--foreground-dark);
+}
+.root-dark-mode input:not([type=file])::placeholder {
+    color: var(--foreground-dark);
+}

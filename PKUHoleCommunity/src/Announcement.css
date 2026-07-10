@@ -1,0 +1,49 @@
+.announcement-item {
+    position: relative;
+}
+.announcement-head {
+    margin: 0 0 .3em 0;
+    color: #000e46;
+}
+.root-dark-mode .announcement-head {
+    color: #9fb3e8;
+}
+.announcement-text {
+    white-space: pre-wrap;
+    word-break: break-word;
+    margin: .3em 0;
+    font-family: inherit;
+    font-size: inherit;
+}
+.announcement-time {
+    margin: 0;
+    opacity: .65;
+}
+.announcement-del {
+    position: absolute;
+    top: .4em;
+    right: .6em;
+    cursor: pointer;
+}
+.announcement-admin-bar {
+    text-align: center;
+}
+.announcement-compose-input {
+    width: 100%;
+    box-sizing: border-box;
+    resize: vertical;
+    min-height: 4.5em;
+    font-family: inherit;
+    font-size: inherit;
+    padding: .4em .5em;
+}
+.announcement-compose-actions {
+    margin-top: .5em;
+    text-align: right;
+}
+.announcement-compose-actions button {
+    margin-left: .5em;
+}
+.announcement-compose-cancel {
+    opacity: .8;
+}
