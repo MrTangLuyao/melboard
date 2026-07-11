@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "start": "node server.js"
+    "admin": "node admin-cli.js",
+    "start": "node server.js",
+    "test": "node --test"
   },
   "engines": {
     "node": ">=26.0.0"

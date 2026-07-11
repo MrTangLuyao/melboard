@@ -4,13 +4,13 @@
 
 ## 1. 部署组成
 
-只部署以下三个组件：
+默认只需要部署前端和主后端，邮件服务作为未来启用验证码注册时的可选组件：
 
 | 组件 | 位置 | 建议监听 |
 | --- | --- | --- |
 | 前端 | `PKUHoleCommunity/` 构建产物 | 由 Caddy/Nginx 提供静态文件 |
 | 主后端 | `backend/server.js` | `127.0.0.1:8000` |
-| 邮件服务 | `mail/server.js` | `127.0.0.1:8010` |
+| 邮件服务（可选） | `mail/server.js` | `127.0.0.1:8010` |
 
 `login/` 是兼容页面，`mock-backend/` 是开发参考，均不应暴露到生产环境。
 
@@ -48,11 +48,13 @@ sudo install -d -o melboard -g melboard /var/lib/melboard/mail
 sudo install -d -o root -g melboard -m 0750 /etc/melboard
 ```
 
-## 3. AWS SES
+## 3. 邮件投递（当前可跳过）
 
-推荐使用 `ap-southeast-2`。在 SES 中验证发件域名，启用 DKIM，并在 DNS 中配置 SPF 与 DMARC。SES 仍处于沙箱时只能向已验证收件人发信，正式开放注册前必须申请生产访问。
+当前默认注册方式是 Nature 邮箱信头验证，不发送验证码，因此不依赖邮件服务、Postfix、PTR 或出站 TCP 25。只有以后将 `PLANA_EMAIL_CODE_REGISTRATION_ENABLED` 设为 `1` 时才需要完成本节。
 
-若服务器运行在 AWS 上，优先使用实例角色，仅授予发件身份所需的 `ses:SendEmail`。其他服务器可通过受保护的环境变量提供专用 IAM 密钥。不要授予 SES 管理权限，也不要开启邮件正文归档或不必要的追踪。
+验证码投递方案可以由本机 Postfix 直接投递并通过 OpenDKIM 签名。启用前必须确认云服务商允许出站 TCP 25，为服务器 IP 设置指向 `mail.melboard.org` 的 PTR，并在 DNS 中配置 SPF、DKIM 与 DMARC。
+
+若无法开放 25 端口，应改用可信 SMTP 中继或 AWS SES，不能把“已进入本机队列”误认为已经送达收件箱。使用 SES 时优先使用实例角色，仅授予发件身份所需的 `ses:SendEmail`。
 
 `noreply@melboard.org` 只是 SES 发件身份，不是邮箱账户；“邮件管理”页面登录的是本项目管理页，用于修改发件名称、发件地址和发送测试邮件。
 
@@ -64,8 +66,8 @@ sudo install -d -o root -g melboard -m 0750 /etc/melboard
 NODE_ENV=production
 HOST=127.0.0.1
 PORT=8010
-PLANA_MAIL_PROVIDER=ses
-AWS_REGION=ap-southeast-2
+PLANA_MAIL_PROVIDER=sendmail
+PLANA_MAIL_SENDMAIL_PATH=/usr/sbin/sendmail
 PLANA_MAIL_DATA_DIR=/var/lib/melboard/mail
 PLANA_MAIL_FROM_ADDRESS=noreply@melboard.org
 PLANA_MAIL_FROM_NAME=墨大树洞
@@ -88,8 +90,12 @@ PLANA_JWT_SECRET=<随机 Token 密钥>
 PLANA_EMAIL_LOOKUP_SECRET=<随机邮箱索引密钥>
 PLANA_EMAIL_DOMAIN_ALLOWLIST=melboard.com
 PLANA_ADMIN_EMAILS=<逐个列出的管理员完整邮箱，英文逗号分隔>
-PLANA_MAIL_SERVICE_URL=http://127.0.0.1:8010
-PLANA_MAIL_INTERNAL_SECRET=<与 mail.env 完全相同>
+PLANA_EMAIL_HEADER_REGISTRATION_ENABLED=1
+PLANA_EMAIL_HEADER_MAX_AGE_SECONDS=172800
+PLANA_NATURE_DKIM_DOMAINS=nature.com,springernature.com,springer.com,macmillan.com,macmillaneducation.com
+PLANA_EMAIL_CODE_REGISTRATION_ENABLED=0
+PLANA_MAIL_SERVICE_URL=
+PLANA_MAIL_INTERNAL_SECRET=
 PLANA_EMAIL_VERIFICATION_OPTIONAL=0
 PLANA_EMAIL_DEV_CODE=0
 ```
@@ -107,6 +113,12 @@ npm ci --omit=dev
 cd /opt/melboard/PKUHoleCommunity
 pnpm install --frozen-lockfile
 VITE_PLANA_ROOT=https://<API_DOMAIN>/ pnpm build
+```
+
+正式站当前必须使用以下命令，不能省略 `VITE_PLANA_ROOT`，否则构建产物会回退到仅供本机开发使用的 `localhost:8000`：
+
+```bash
+VITE_PLANA_ROOT=https://api.melboard.org/ pnpm build
 ```
 
 构建后只让反向代理读取 `PKUHoleCommunity/build/`。不要部署源码中的 `.env`、SQLite、测试数据或 `node_modules` 到 Web 根目录。
@@ -145,9 +157,8 @@ WantedBy=multi-user.target
 ```ini
 [Unit]
 Description=Melboard backend
-After=network-online.target melboard-mail.service
+After=network-online.target
 Wants=network-online.target
-Requires=melboard-mail.service
 
 [Service]
 Type=simple
@@ -187,9 +198,9 @@ sudo systemctl enable --now melboard-mail melboard-backend
 
 ## 8. 上线验收
 
-1. `curl http://127.0.0.1:8010/health` 与 `curl http://127.0.0.1:8000/health` 均返回成功。
-2. 邮件管理页可以登录、保存发件身份并向测试邮箱发送测试邮件。
-3. 墨大邮箱可以获取验证码并注册。
+1. `curl http://127.0.0.1:8000/api/health` 返回成功。
+2. 注册页中验证码和 Microsoft 显示“暂不可用”，邮箱信头验证可以选择。
+3. 最近 48 小时内由 Nature 签名、收件人为墨大邮箱的信头可以注册，篡改或重复使用会被拒绝。
 4. 白名单域名用户可以注册，但只有 `PLANA_ADMIN_EMAILS` 中的精确邮箱获得管理员权限。
 5. 非白名单域名被拒绝。
 6. 管理接口与数据库均不展示或保存明文邮箱。

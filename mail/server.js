@@ -2,6 +2,7 @@
 'use strict';
 
 const crypto = require('node:crypto');
+const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
@@ -18,6 +19,7 @@ const PROVIDER = String(process.env.PLANA_MAIL_PROVIDER || (IS_PRODUCTION ? 'ses
   .trim()
   .toLowerCase();
 const AWS_REGION = process.env.AWS_REGION || 'ap-southeast-2';
+const SENDMAIL_PATH = process.env.PLANA_MAIL_SENDMAIL_PATH || '/usr/sbin/sendmail';
 const INTERNAL_SECRET = String(process.env.PLANA_MAIL_INTERNAL_SECRET || '').trim();
 const ADMIN_PASSWORD = String(process.env.PLANA_MAIL_ADMIN_PASSWORD || '').trim();
 const SESSION_SECRET = String(process.env.PLANA_MAIL_SESSION_SECRET || '').trim();
@@ -45,8 +47,8 @@ requireProductionSecret('PLANA_MAIL_INTERNAL_SECRET', INTERNAL_SECRET);
 requireProductionSecret('PLANA_MAIL_ADMIN_PASSWORD', ADMIN_PASSWORD, 12);
 requireProductionSecret('PLANA_MAIL_SESSION_SECRET', SESSION_SECRET);
 requireProductionSecret('PLANA_MAIL_RECIPIENT_HASH_SECRET', RECIPIENT_HASH_SECRET);
-if (IS_PRODUCTION && PROVIDER !== 'ses') {
-  throw new Error('生产环境目前只允许使用 PLANA_MAIL_PROVIDER=ses。');
+if (IS_PRODUCTION && !['ses', 'sendmail'].includes(PROVIDER)) {
+  throw new Error('生产环境只允许使用 PLANA_MAIL_PROVIDER=ses 或 sendmail。');
 }
 
 const runtimeInternalSecret = INTERNAL_SECRET || crypto.randomBytes(32).toString('hex');
@@ -195,12 +197,95 @@ function template(purpose, code) {
 
 const ses = PROVIDER === 'ses' ? new SESv2Client({ region: AWS_REGION }) : null;
 
+function encodeHeader(value) {
+  const clean = String(value || '').replace(/[\r\n]+/g, ' ').trim();
+  if (/^[\x20-\x7e]*$/.test(clean)) return clean;
+  return `=?UTF-8?B?${Buffer.from(clean, 'utf8').toString('base64')}?=`;
+}
+
+function base64Lines(value) {
+  return Buffer.from(String(value || ''), 'utf8')
+    .toString('base64')
+    .match(/.{1,76}/g)
+    .join('\r\n');
+}
+
+function mimeMessage(sender, recipient, content) {
+  const boundary = `plana-${crypto.randomBytes(18).toString('hex')}`;
+  const messageDomain = sender.address.split('@')[1];
+  const from = sender.name
+    ? `${encodeHeader(sender.name)} <${sender.address}>`
+    : sender.address;
+  return [
+    `From: ${from}`,
+    `To: ${recipient}`,
+    `Subject: ${encodeHeader(content.subject)}`,
+    `Date: ${new Date().toUTCString()}`,
+    `Message-ID: <${crypto.randomUUID()}@${messageDomain}>`,
+    'MIME-Version: 1.0',
+    'Auto-Submitted: auto-generated',
+    'X-Auto-Response-Suppress: All',
+    `Content-Type: multipart/alternative; boundary="${boundary}"`,
+    '',
+    `--${boundary}`,
+    'Content-Type: text/plain; charset=UTF-8',
+    'Content-Transfer-Encoding: base64',
+    '',
+    base64Lines(content.textBody),
+    `--${boundary}`,
+    'Content-Type: text/html; charset=UTF-8',
+    'Content-Transfer-Encoding: base64',
+    '',
+    base64Lines(content.htmlBody),
+    `--${boundary}--`,
+    '',
+  ].join('\r\n');
+}
+
+function sendWithSendmail(sender, recipient, content) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(SENDMAIL_PATH, ['-i', '-f', sender.address, '-t'], {
+      stdio: ['pipe', 'ignore', 'pipe'],
+    });
+    let stderr = '';
+    let settled = false;
+    const finish = (error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (error) reject(error);
+      else resolve({ messageId: `sendmail-${crypto.randomUUID()}` });
+    };
+    const timer = setTimeout(() => {
+      child.kill('SIGKILL');
+      const error = new Error('sendmail timed out');
+      error.name = 'SendmailTimeoutError';
+      finish(error);
+    }, 15_000);
+    child.stderr.on('data', (chunk) => {
+      if (stderr.length < 8_192) stderr += chunk.toString('utf8');
+    });
+    child.on('error', (error) => finish(error));
+    child.on('close', (code) => {
+      if (code === 0) return finish();
+      const error = new Error(stderr.trim() || `sendmail exited with status ${code}`);
+      error.name = 'SendmailError';
+      finish(error);
+    });
+    child.stdin.on('error', (error) => finish(error));
+    child.stdin.end(mimeMessage(sender, recipient, content));
+  });
+}
+
 async function sendVerification({ email, purpose, code }) {
   const sender = senderIdentity();
   const content = template(purpose, code);
   if (PROVIDER === 'console') {
     if (IS_PRODUCTION) throw new Error('生产环境不允许 console 邮件提供方');
     return { messageId: `console-${crypto.randomUUID()}` };
+  }
+  if (PROVIDER === 'sendmail') {
+    return sendWithSendmail(sender, email, content);
   }
   if (PROVIDER !== 'ses') throw new Error(`不支持的邮件提供方：${PROVIDER}`);
   const result = await ses.send(
@@ -285,7 +370,17 @@ function newSession() {
 }
 
 function clientKey(req) {
-  return String(req.socket.remoteAddress || 'unknown');
+  const remoteAddress = String(req.socket.remoteAddress || 'unknown');
+  const fromLoopback = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(remoteAddress);
+  if (fromLoopback) {
+    const forwarded = String(
+      req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || '',
+    )
+      .split(',')[0]
+      .trim();
+    if (/^[0-9a-f:.]{3,64}$/i.test(forwarded)) return forwarded;
+  }
+  return remoteAddress.slice(0, 64);
 }
 
 function loginBlocked(req) {
@@ -364,7 +459,7 @@ async function adminApi(req, res, pathname) {
     return json(res, {
       ok: true,
       provider: PROVIDER,
-      region: AWS_REGION,
+      channel: PROVIDER === 'ses' ? AWS_REGION : SENDMAIL_PATH,
       fromAddress: setting('from_address'),
       fromName: setting('from_name'),
       recipientDomains: RECIPIENT_DOMAINS,

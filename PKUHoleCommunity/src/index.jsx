@@ -41,4 +41,4 @@ ReactDOM.render(
   </>,
   document.getElementById('root'),
 );
-registerSW();
+registerSW({ immediate: true });

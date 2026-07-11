@@ -22,7 +22,7 @@
   "scripts": {
     "start": "vite",
     "dev": "vite",
-    "build": "vite build",
+    "build": "node -e \"require('node:fs').rmSync('build',{recursive:true,force:true})\" && vite build",
     "serve": "vite preview",
     "lint": "eslint --fix --ext .js,.jsx src"
   },

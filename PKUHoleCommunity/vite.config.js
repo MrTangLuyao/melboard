@@ -11,6 +11,7 @@ export default defineConfig({
     react(),
     splitVendorChunkPlugin(),
     VitePWA({
+      registerType: 'autoUpdate',
       strategies: 'injectManifest',
       filename: 'service-worker.js',
       manifest: {

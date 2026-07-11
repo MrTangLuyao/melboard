@@ -5,6 +5,19 @@ import treeholeLogo from './infrastructure/appicon/melbourne-treehole.svg';
 import './MelbourneLoginModal.css';
 
 const AUTH_API = PLANA_ROOT + 'api';
+const NATURE_RESET_URL =
+  'https://mts-spd.nature.com/apps/spd.plex?form_type=forgot_password&j_id=18';
+const OUTLOOK_HEADER_GUIDE =
+  'https://public.wallesspku.org/static/outlook_header.png';
+const DEFAULT_REGISTRATION_CONFIG = {
+  methods: {
+    emailCode: { enabled: false },
+    emailHeader: { enabled: true },
+    microsoft: { enabled: false },
+  },
+  natureResetUrl: NATURE_RESET_URL,
+  emailHeaderMaxAgeHours: 48,
+};
 
 export function MelbourneLoginModal({
   onSuccess,
@@ -18,6 +31,11 @@ export function MelbourneLoginModal({
   const [password, setPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [verificationCode, setVerificationCode] = useState('');
+  const [emailHeader, setEmailHeader] = useState('');
+  const [registrationMethod, setRegistrationMethod] = useState('email-header');
+  const [registrationConfig, setRegistrationConfig] = useState(
+    DEFAULT_REGISTRATION_CONFIG,
+  );
   const [token, setToken] = useState('');
   const [status, setStatus] = useState('');
   const [notice, setNotice] = useState('');
@@ -41,10 +59,37 @@ export function MelbourneLoginModal({
     };
   }, []);
 
+  useEffect(() => {
+    if (mode !== 'register' && mode !== 'forgot') return undefined;
+    const controller = new AbortController();
+    fetch(`${AUTH_API}/registration-methods`, { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('注册方式读取失败');
+        return response.json();
+      })
+      .then((data) =>
+        setRegistrationConfig({
+          ...DEFAULT_REGISTRATION_CONFIG,
+          ...data,
+          methods: {
+            ...DEFAULT_REGISTRATION_CONFIG.methods,
+            ...(data.methods || {}),
+          },
+        }),
+      )
+      .catch((error) => {
+        if (error.name !== 'AbortError') {
+          setRegistrationConfig(DEFAULT_REGISTRATION_CONFIG);
+        }
+      });
+    return () => controller.abort();
+  }, [mode]);
+
   const go = (m) => {
     setStatus('');
     setNotice('');
     setCodeNotice('');
+    if (m === 'register' || m === 'forgot') setRegistrationMethod('email-header');
     setMode(m);
   };
 
@@ -57,7 +102,7 @@ export function MelbourneLoginModal({
     ],
     token: ['导入登录令牌', '从已有设备导入登录状态。', '导入并进入树洞'],
     change: ['修改密码', '请输入当前密码与新密码。', '保存新密码'],
-    forgot: ['找回密码', '输入注册邮箱，我们会发送重置链接。', '发送重置链接'],
+    forgot: ['重置密码', '验证教育邮箱后设置一个新密码。', '确认重置密码'],
   }[mode];
 
   const sendVerificationCode = async () => {
@@ -93,25 +138,36 @@ export function MelbourneLoginModal({
     event.preventDefault();
     setStatus('');
     setNotice('');
-    if (mode === 'forgot') {
-      if (!email.trim()) {
-        setStatus('请输入邮箱');
-        return;
-      }
-      setNotice(
-        `若 ${email.trim()} 已注册，重置链接稍后会发送到该邮箱。（演示：邮件功能即将上线，暂请联系管理员重置）`,
-      );
-      return;
-    }
     setLoading(true);
     try {
       let endpoint = mode;
       let body;
-      if (mode === 'token') body = { token };
+      if (mode === 'forgot') {
+        endpoint = 'reset-password';
+        body = {
+          verificationMethod: registrationMethod,
+          emailHeader,
+          newPassword,
+        };
+      } else if (mode === 'token') body = { token };
       else if (mode === 'change') {
         endpoint = 'change-password';
         body = { token: currentToken, currentPassword: password, newPassword };
-      } else body = { email, password, verificationCode };
+      } else if (mode === 'register') {
+        body =
+          registrationMethod === 'email-header'
+            ? {
+                password,
+                verificationMethod: 'email-header',
+                emailHeader,
+              }
+            : {
+                email,
+                password,
+                verificationMethod: registrationMethod,
+                verificationCode,
+              };
+      } else body = { email, password };
       const response = await fetch(`${AUTH_API}/${endpoint}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -132,7 +188,11 @@ export function MelbourneLoginModal({
 
   return ReactDOM.createPortal(
     <div className="mel-login-mask" role="dialog" aria-modal="true">
-      <div className="mel-login-card">
+      <div
+        className={`mel-login-card${
+          mode === 'register' || mode === 'forgot' ? ' mel-login-card-register' : ''
+        }`}
+      >
         <section className="mel-login-main">
           {closable && (
             <button
@@ -172,17 +232,96 @@ export function MelbourneLoginModal({
             )}
             {mode === 'forgot' && (
               <>
-                <label>墨大邮箱</label>
+                <div className="mel-register-methods" aria-label="选择验证方式">
+                  <button
+                    type="button"
+                    className="mel-register-method"
+                    disabled
+                  >
+                    <span>
+                      <strong>邮箱验证码验证</strong>
+                      <small>向教育邮箱发送一次性验证码</small>
+                    </span>
+                    <em>暂不可用</em>
+                  </button>
+                  <button
+                    type="button"
+                    className="mel-register-method is-selected"
+                    onClick={() => setRegistrationMethod('email-header')}
+                  >
+                    <span>
+                      <strong>邮箱信头验证</strong>
+                      <small>使用 Nature 发来的邮件确认教育邮箱</small>
+                    </span>
+                    <em>当前可用</em>
+                  </button>
+                  <button
+                    type="button"
+                    className="mel-register-method"
+                    disabled
+                  >
+                    <span>
+                      <strong>Microsoft 验证</strong>
+                      <small>使用学校 Microsoft 账号确认身份</small>
+                    </span>
+                    <em>暂不可用</em>
+                  </button>
+                </div>
+                <section className="mel-header-guide">
+                  <div className="mel-header-step">
+                    <span>1</span>
+                    <p>
+                      打开
+                      <a
+                        href={registrationConfig.natureResetUrl || NATURE_RESET_URL}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Nature 账号重置页面
+                      </a>
+                      ，输入你的墨大邮箱并等待 Nature 邮件。
+                    </p>
+                  </div>
+                  <div className="mel-header-step">
+                    <span>2</span>
+                    <p>
+                      在 Outlook 中选择“更多”、“查看”和“查看邮件详细信息”，复制完整内容并粘贴到下方。
+                    </p>
+                  </div>
+                  <details className="mel-header-example">
+                    <summary>查看 Outlook 操作图示</summary>
+                    <img
+                      src={OUTLOOK_HEADER_GUIDE}
+                      alt="Outlook 中查看邮件详细信息的位置"
+                      loading="lazy"
+                    />
+                  </details>
+                  <label>邮件信头</label>
+                  <textarea
+                    className="mel-header-input"
+                    rows="7"
+                    value={emailHeader}
+                    maxLength={524288}
+                    placeholder="在这里粘贴邮件详细信息，不要只粘贴邮箱地址"
+                    onChange={(e) => setEmailHeader(e.target.value)}
+                    required
+                  />
+                  <p className="mel-header-hint">
+                    仅接受最近 {registrationConfig.emailHeaderMaxAgeHours || 48}{' '}
+                    小时内由 Nature 签名的邮件，信头不会被保存。
+                  </p>
+                </section>
+                <label>新密码</label>
                 <input
-                  type="email"
-                  value={email}
-                  placeholder="name@student.unimelb.edu.au"
-                  onChange={(e) => setEmail(e.target.value)}
+                  type="password"
+                  value={newPassword}
+                  placeholder="至少 8 位，含大写、小写、数字"
+                  onChange={(e) => setNewPassword(e.target.value)}
                   required
                 />
               </>
             )}
-            {(mode === 'login' || mode === 'register') && (
+            {mode === 'login' && (
               <>
                 <label>墨大邮箱</label>
                 <input
@@ -196,16 +335,127 @@ export function MelbourneLoginModal({
                 <input
                   type="password"
                   value={password}
-                  placeholder={
-                    mode === 'register'
-                      ? '至少 8 位，含大写、小写、数字'
-                      : '输入密码'
-                  }
+                  placeholder="输入密码"
                   onChange={(e) => setPassword(e.target.value)}
                   required
                 />
-                {mode === 'register' && (
+              </>
+            )}
+            {mode === 'register' && (
+              <>
+                <div className="mel-register-methods" aria-label="选择验证方式">
+                  <button
+                    type="button"
+                    className="mel-register-method"
+                    disabled={!registrationConfig.methods.emailCode.enabled}
+                    onClick={() => setRegistrationMethod('email-code')}
+                  >
+                    <span>
+                      <strong>邮箱验证码验证</strong>
+                      <small>向教育邮箱发送一次性验证码</small>
+                    </span>
+                    <em>
+                      {registrationConfig.methods.emailCode.enabled
+                        ? '选择'
+                        : '暂不可用'}
+                    </em>
+                  </button>
+                  <button
+                    type="button"
+                    className={`mel-register-method${
+                      registrationMethod === 'email-header' ? ' is-selected' : ''
+                    }`}
+                    disabled={!registrationConfig.methods.emailHeader.enabled}
+                    onClick={() => setRegistrationMethod('email-header')}
+                  >
+                    <span>
+                      <strong>邮箱信头验证</strong>
+                      <small>使用 Nature 发来的邮件确认教育邮箱</small>
+                    </span>
+                    <em>当前可用</em>
+                  </button>
+                  <button
+                    type="button"
+                    className="mel-register-method"
+                    disabled={!registrationConfig.methods.microsoft.enabled}
+                    onClick={() => setRegistrationMethod('microsoft')}
+                  >
+                    <span>
+                      <strong>Microsoft 验证</strong>
+                      <small>使用学校 Microsoft 账号确认身份</small>
+                    </span>
+                    <em>
+                      {registrationConfig.methods.microsoft.enabled
+                        ? '选择'
+                        : '暂不可用'}
+                    </em>
+                  </button>
+                </div>
+
+                {registrationMethod === 'email-header' && (
+                  <section className="mel-header-guide">
+                    <div className="mel-header-step">
+                      <span>1</span>
+                      <p>
+                        打开
+                        <a
+                          href={registrationConfig.natureResetUrl || NATURE_RESET_URL}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          Nature 账号重置页面
+                        </a>
+                        ，输入你的墨大邮箱。无需注册 Nature，我们只需要它向该邮箱发送一封邮件。
+                      </p>
+                    </div>
+                    <div className="mel-header-step">
+                      <span>2</span>
+                      <p>
+                        在 Outlook 中打开邮件，依次选择“更多”、“查看”和“查看邮件详细信息”，复制其中的完整内容。
+                      </p>
+                    </div>
+                    <details className="mel-header-example">
+                      <summary>查看 Outlook 操作图示</summary>
+                      <img
+                        src={OUTLOOK_HEADER_GUIDE}
+                        alt="Outlook 中查看邮件详细信息的位置"
+                        loading="lazy"
+                      />
+                      <a
+                        href="https://register.wallesspku.space/verify"
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        图示来源：Walless 邮箱验证教程
+                      </a>
+                    </details>
+                    <label>邮件信头</label>
+                    <textarea
+                      className="mel-header-input"
+                      rows="7"
+                      value={emailHeader}
+                      maxLength={524288}
+                      placeholder="在这里粘贴邮件详细信息，不要只粘贴邮箱地址"
+                      onChange={(e) => setEmailHeader(e.target.value)}
+                      required
+                    />
+                    <p className="mel-header-hint">
+                      仅接受最近 {registrationConfig.emailHeaderMaxAgeHours || 48}{' '}
+                      小时内由 Nature 签名的邮件。信头只用于本次校验，不会被保存。
+                    </p>
+                  </section>
+                )}
+
+                {registrationMethod === 'email-code' && (
                   <>
+                    <label>墨大邮箱</label>
+                    <input
+                      type="email"
+                      value={email}
+                      placeholder="name@student.unimelb.edu.au"
+                      onChange={(e) => setEmail(e.target.value)}
+                      required
+                    />
                     <label>邮箱验证码</label>
                     <div className="mel-login-code-row">
                       <input
@@ -225,11 +475,20 @@ export function MelbourneLoginModal({
                     {codeNotice && (
                       <p className="mel-login-notice">{codeNotice}</p>
                     )}
-                    <p className="mel-login-privacy">
-                      我们希望在不远的将来抛弃掉邮箱注册，从而彻底保证树洞的匿名性；但是目前这是最好的验证方式。我们承诺绝不会泄露学生邮箱和隐私信息。
-                    </p>
                   </>
                 )}
+
+                <label>设置密码</label>
+                <input
+                  type="password"
+                  value={password}
+                  placeholder="至少 8 位，含大写、小写、数字"
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                />
+                <p className="mel-login-privacy">
+                  我们希望在不远的将来抛弃邮箱注册，从而更彻底地保证树洞的匿名性。当前验证完成后，系统只保存不可逆的邮箱标识；邮件信头不会保存，管理员也看不到邮箱地址。
+                </p>
               </>
             )}
             {mode === 'token' && (

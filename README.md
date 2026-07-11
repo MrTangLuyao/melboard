@@ -7,7 +7,7 @@
 - 新版树洞：`/`
 - 经典版：`/classic`
 - 管理台：`/admin-modern`
-- 邮箱注册、密码登录、Token 登录及登录失败限流
+- Nature 邮箱信头注册、密码登录、Token 登录及登录失败限流
 - 发帖、回复、Markdown、标签、搜索、关注、投票和系统消息
 - 举报处理、限时或永久封禁、公告管理和后台事件记录
 - SQLite 持久化、图片上传及普通用户发帖频率限制
@@ -27,27 +27,12 @@
 
 需要 Node.js 26 或更高版本，并安装 pnpm。
 
-先启动开发邮件服务。`console` 模式不会真正发信，也不会在终端输出邮箱或验证码：
-
-```bash
-cd mail
-npm ci
-PLANA_MAIL_INTERNAL_SECRET="local-mail-internal-secret-0123456789" \
-PLANA_MAIL_ADMIN_PASSWORD="LocalMailAdmin123" \
-PLANA_MAIL_SESSION_SECRET="local-mail-session-secret-0123456789" \
-PLANA_MAIL_RECIPIENT_HASH_SECRET="local-recipient-hash-secret-012345" \
-npm start
-```
-
-再启动后端：
+先启动后端。当前默认使用 Nature 邮箱信头验证，不需要启动邮件服务：
 
 ```bash
 cd backend
 PLANA_JWT_SECRET="$(openssl rand -hex 32)" \
 PLANA_EMAIL_LOOKUP_SECRET="$(openssl rand -hex 32)" \
-PLANA_MAIL_SERVICE_URL="http://127.0.0.1:8010" \
-PLANA_MAIL_INTERNAL_SECRET="local-mail-internal-secret-0123456789" \
-PLANA_EMAIL_DEV_CODE=1 \
 node server.js
 ```
 
@@ -75,10 +60,62 @@ pnpm dev
 
 1. 使用足够长且随机生成的 `PLANA_JWT_SECRET`，不要提交真实 `.env`。
 2. 设置 `PLANA_ADMIN_EMAILS`；未设置时不会自动产生管理员。
-3. 配置 `mail/` 服务及 AWS SES 发件域名后再开放邮箱注册，生产环境不要使用开发验证码开关。
+3. 默认只开放 Nature 邮箱信头注册；若以后启用验证码注册，再配置 `mail/` 服务与可靠的外发中继。生产环境不要使用开发验证码开关。
 4. 使用 HTTPS 和反向代理，并限制数据库、上传目录及管理接口的服务器访问权限。
 5. 定期备份 SQLite 与上传文件，并先完成恢复演练。
 6. 阅读 [`SECURITY.md`](SECURITY.md)、[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) 和 [`deploy_tute.md`](deploy_tute.md)。
+
+## 服务器管理员命令
+
+管理员维护使用服务器终端中的 `backend/admin-cli.js`，不会提供 HTTP 接口，也不会出现在任何前端页面。生产服务器使用 Node.js 26 执行：
+
+```bash
+cd /opt/melboard/backend
+```
+
+授予、撤销和查询管理员权限：
+
+```bash
+sudo /opt/node26/bin/node admin-cli.js grant-admin user@student.unimelb.edu.au
+sudo /opt/node26/bin/node admin-cli.js revoke-admin user@student.unimelb.edu.au
+sudo /opt/node26/bin/node admin-cli.js status user@student.unimelb.edu.au
+```
+
+权限发生变化后，该账号现有登录状态会失效，需要重新登录。命令只使用邮箱计算不可逆索引，不会把明文邮箱写入数据库。
+
+限时封禁、永久封禁和解封：
+
+```bash
+sudo /opt/node26/bin/node admin-cli.js ban user@student.unimelb.edu.au \
+  --days 7 --reason "封禁原因"
+
+sudo /opt/node26/bin/node admin-cli.js ban user@student.unimelb.edu.au \
+  --days 0 --reason "永久封禁原因"
+
+sudo /opt/node26/bin/node admin-cli.js unban user@student.unimelb.edu.au
+```
+
+`--days 0` 表示永久封禁。管理员账号不能直接封禁，必须先撤销其管理员权限。
+
+生成完整备份：
+
+```bash
+sudo /opt/node26/bin/node admin-cli.js backup
+```
+
+默认归档到 `/var/backups/melboard/`，包含主数据库的一致性快照、上传文件、邮件服务数据库、生产环境配置和 DKIM 私钥。归档权限为 `0600`，并归运行 `sudo` 的管理员账号所有。也可以指定目录：
+
+```bash
+sudo /opt/node26/bin/node admin-cli.js backup --output /安全的备份目录
+```
+
+在自己的电脑上下载归档：
+
+```bash
+scp ubuntu@服务器地址:/var/backups/melboard/melboard-backup-时间戳.tar.gz ./
+```
+
+备份含有生产密钥，下载后必须加密保存，禁止提交到 Git、网盘公开目录或发送给无关人员。确认本地备份可用后，应删除服务器上不再需要的旧归档。
 
 ## 开源与致谢
 

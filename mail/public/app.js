@@ -58,7 +58,7 @@ async function load() {
     $('logout').hidden = false;
     setStatus($('loginStatus'), '');
     $('provider').textContent = data.provider.toUpperCase();
-    $('region').textContent = data.region;
+    $('channel').textContent = data.channel;
     $('domains').textContent = data.recipientDomains.join('、');
     $('fromName').value = data.fromName;
     $('fromAddress').value = data.fromAddress;
@@ -121,7 +121,7 @@ $('testForm').addEventListener('submit', async (event) => {
       method: 'POST',
       body: JSON.stringify({ email: $('testEmail').value }),
     });
-    setStatus($('testStatus'), '邮件提供方已接受', true);
+    setStatus($('testStatus'), '已进入邮件投递队列', true);
     await load();
   } catch (error) {
     setStatus($('testStatus'), error.message);

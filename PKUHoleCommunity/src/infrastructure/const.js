@@ -39,7 +39,20 @@ const configuredRoot = normalizePlanaRoot(
 
 function storedApiRoot() {
   try {
-    return normalizePlanaRoot(browserStorage()?.getItem(API_ROOT_STORAGE_KEY) || '');
+    const normalized = normalizePlanaRoot(
+      browserStorage()?.getItem(API_ROOT_STORAGE_KEY) || '',
+    );
+    if (!normalized || typeof window === 'undefined') return normalized;
+    const pageIsLocal = /^(localhost|127\.0\.0\.1|::1)$/i.test(
+      window.location.hostname,
+    );
+    const storedHost = new URL(normalized).hostname;
+    const storedIsLocal = /^(localhost|127\.0\.0\.1|::1)$/i.test(storedHost);
+    if (!pageIsLocal && storedIsLocal) {
+      browserStorage()?.removeItem(API_ROOT_STORAGE_KEY);
+      return '';
+    }
+    return normalized;
   } catch (error) {
     browserStorage()?.removeItem(API_ROOT_STORAGE_KEY);
     return '';

@@ -6,6 +6,11 @@ import { ExpirationPlugin } from 'workbox-expiration';
 
 setCacheNameDetails({ prefix: 'PKUHoleCE' });
 
+// A deployment must replace the cached application shell immediately. Without
+// this, the new worker waits until every old tab is closed and can keep serving
+// a frontend built with an obsolete API address.
+self.skipWaiting();
+
 self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') {
     self.skipWaiting();

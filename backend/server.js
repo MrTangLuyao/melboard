@@ -7,6 +7,10 @@ const http = require('node:http');
 const path = require('node:path');
 const { URL } = require('node:url');
 const { DatabaseSync } = require('node:sqlite');
+const {
+  parseTrustedDomains,
+  verifyEducationEmailHeader,
+} = require('./email-header-verification');
 
 const PORT = Number(process.env.PORT || 8000);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -41,10 +45,28 @@ const POST_RATE_LIMIT_COUNT = 2;
 const LOGIN_FAILURE_LIMIT = 5;
 const LOGIN_FAILURE_WINDOW_SECONDS = 10 * 60;
 const LOGIN_LOCK_SECONDS = 15 * 60;
+const HEADER_VERIFICATION_ATTEMPT_LIMIT = 10;
+const HEADER_VERIFICATION_WINDOW_SECONDS = 10 * 60;
 const EMAIL_VERIFICATION_OPTIONAL =
   !IS_PRODUCTION && process.env.PLANA_EMAIL_VERIFICATION_OPTIONAL === '1';
 const DEV_EMAIL_CODE_IN_RESPONSE =
   !IS_PRODUCTION && process.env.PLANA_EMAIL_DEV_CODE === '1';
+const EMAIL_CODE_REGISTRATION_ENABLED =
+  process.env.PLANA_EMAIL_CODE_REGISTRATION_ENABLED === '1';
+const EMAIL_HEADER_REGISTRATION_ENABLED =
+  process.env.PLANA_EMAIL_HEADER_REGISTRATION_ENABLED !== '0';
+const MICROSOFT_REGISTRATION_ENABLED = false;
+const CONFIGURED_EMAIL_HEADER_MAX_AGE_SECONDS = Number(
+  process.env.PLANA_EMAIL_HEADER_MAX_AGE_SECONDS || 48 * 60 * 60,
+);
+const EMAIL_HEADER_MAX_AGE_SECONDS = Number.isFinite(
+  CONFIGURED_EMAIL_HEADER_MAX_AGE_SECONDS,
+)
+  ? Math.max(300, CONFIGURED_EMAIL_HEADER_MAX_AGE_SECONDS)
+  : 48 * 60 * 60;
+const NATURE_DKIM_DOMAINS = parseTrustedDomains(
+  process.env.PLANA_NATURE_DKIM_DOMAINS,
+);
 const EMAIL_DOMAIN_ALLOWLIST = new Set(
   String(process.env.PLANA_EMAIL_DOMAIN_ALLOWLIST || '')
     .split(',')
@@ -57,6 +79,7 @@ const MAIL_SERVICE_URL = String(process.env.PLANA_MAIL_SERVICE_URL || '')
 const MAIL_INTERNAL_SECRET = String(process.env.PLANA_MAIL_INTERNAL_SECRET || '').trim();
 if (
   IS_PRODUCTION &&
+  EMAIL_CODE_REGISTRATION_ENABLED &&
   (!MAIL_SERVICE_URL || MAIL_INTERNAL_SECRET.length < 32)
 ) {
   throw new Error(
@@ -110,6 +133,19 @@ CREATE TABLE IF NOT EXISTS verification_codes (
   expires_at INTEGER NOT NULL,
   used_at INTEGER,
   created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS registration_verifications (
+  fingerprint TEXT PRIMARY KEY,
+  email_hash TEXT NOT NULL,
+  method TEXT NOT NULL,
+  verified_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS password_reset_verifications (
+  fingerprint TEXT PRIMARY KEY,
+  email_hash TEXT NOT NULL,
+  verified_at INTEGER NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS posts (
@@ -207,6 +243,8 @@ CREATE INDEX IF NOT EXISTS idx_comments_post ON comments(post_id, id);
 CREATE INDEX IF NOT EXISTS idx_attentions_user ON attentions(user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_reactions_post ON reactions(post_id);
 CREATE INDEX IF NOT EXISTS idx_verification_codes_email ON verification_codes(email, purpose, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_registration_verifications_email ON registration_verifications(email_hash);
+CREATE INDEX IF NOT EXISTS idx_password_reset_verifications_email ON password_reset_verifications(email_hash);
 CREATE INDEX IF NOT EXISTS idx_admin_events_created_at ON admin_events(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_auth_failures_email ON auth_failures(email_hash, failed_at DESC);
 `);
@@ -563,6 +601,42 @@ function recordLoginFailure(email) {
 
 function clearLoginFailures(email) {
   db.prepare('DELETE FROM auth_failures WHERE email_hash = ?').run(authFailureKey(email));
+}
+
+const headerVerificationAttempts = new Map();
+
+function requestIp(req) {
+  const remote = String(req.socket?.remoteAddress || 'unknown');
+  const trustedProxy = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(remote);
+  if (trustedProxy) {
+    const forwarded = String(req.headers['x-forwarded-for'] || '')
+      .split(',')[0]
+      .trim();
+    if (forwarded) return forwarded;
+  }
+  return remote;
+}
+
+function canVerifyEmailHeader(req) {
+  const key = requestIp(req);
+  const cutoff = now() - HEADER_VERIFICATION_WINDOW_SECONDS;
+  const attempts = (headerVerificationAttempts.get(key) || []).filter(
+    (timestamp) => timestamp >= cutoff,
+  );
+  if (attempts.length >= HEADER_VERIFICATION_ATTEMPT_LIMIT) {
+    headerVerificationAttempts.set(key, attempts);
+    return false;
+  }
+  attempts.push(now());
+  headerVerificationAttempts.set(key, attempts);
+  if (headerVerificationAttempts.size > 2000) {
+    for (const [ip, timestamps] of headerVerificationAttempts) {
+      if (!timestamps.some((timestamp) => timestamp >= cutoff)) {
+        headerVerificationAttempts.delete(ip);
+      }
+    }
+  }
+  return true;
 }
 
 function publicUserLabel(userOrId) {
@@ -990,7 +1064,24 @@ async function handleAuth(req, res, url) {
     return;
   }
 
+  if (endpoint === 'registration-methods') {
+    jsonResponse(res, {
+      methods: {
+        emailCode: { enabled: EMAIL_CODE_REGISTRATION_ENABLED },
+        emailHeader: { enabled: EMAIL_HEADER_REGISTRATION_ENABLED },
+        microsoft: { enabled: MICROSOFT_REGISTRATION_ENABLED },
+      },
+      natureResetUrl:
+        'https://mts-spd.nature.com/apps/spd.plex?form_type=forgot_password&j_id=18',
+      emailHeaderMaxAgeHours: Math.round(EMAIL_HEADER_MAX_AGE_SECONDS / 3600),
+    });
+    return;
+  }
+
   if (endpoint === 'send-verification-code') {
+    if (!EMAIL_CODE_REGISTRATION_ENABLED) {
+      return authError(res, '邮箱验证码验证暂不可用，请选择邮箱信头验证。', 503);
+    }
     const email = String(body.email || '').trim().toLowerCase();
     const purpose = normalizeVerificationPurpose(body.purpose);
     if (!validEmail(email)) return authError(res, emailPolicyError());
@@ -1020,44 +1111,184 @@ async function handleAuth(req, res, url) {
   }
 
   if (endpoint === 'register') {
-    const email = String(body.email || '').trim().toLowerCase();
+    const verificationMethod = String(body.verificationMethod || 'email-code').trim();
+    let email = String(body.email || '').trim().toLowerCase();
     const password = String(body.password || '');
     const verificationCode = String(body.verificationCode || body.code || '').trim();
-    if (!validEmail(email)) return authError(res, emailPolicyError());
     if (!validPassword(password)) {
       return authError(res, '密码至少 8 位，并包含大写、小写和数字。');
     }
+
+    let verificationSource;
+    let verificationFingerprint = null;
+    if (verificationMethod === 'email-header') {
+      if (!EMAIL_HEADER_REGISTRATION_ENABLED) {
+        return authError(res, '邮箱信头验证暂不可用。', 503);
+      }
+      if (!canVerifyEmailHeader(req)) {
+        return authError(res, '信头验证尝试过于频繁，请稍后再试。', 429);
+      }
+      try {
+        const result = await verifyEducationEmailHeader(body.emailHeader, {
+          validEmail,
+          trustedSigningDomains: NATURE_DKIM_DOMAINS,
+          maxAgeSeconds: EMAIL_HEADER_MAX_AGE_SECONDS,
+        });
+        email = result.email;
+        verificationFingerprint = result.fingerprint;
+        verificationSource = 'email-header';
+      } catch (error) {
+        return authError(res, error.message || '邮箱信头验证失败。');
+      }
+    } else if (verificationMethod === 'email-code') {
+      if (!EMAIL_CODE_REGISTRATION_ENABLED) {
+        return authError(res, '邮箱验证码验证暂不可用，请选择邮箱信头验证。', 503);
+      }
+      if (!validEmail(email)) return authError(res, emailPolicyError());
+      const codeResult = verifyEmailCode(email, 'register', verificationCode);
+      if (!codeResult.ok) return authError(res, codeResult.error);
+      verificationSource = codeResult.bypassed ? 'dev-email-bypass' : 'email-code';
+    } else if (verificationMethod === 'microsoft') {
+      return authError(res, 'Microsoft 验证暂不可用。', 503);
+    } else {
+      return authError(res, '不支持的注册验证方式。');
+    }
+
+    if (!validEmail(email)) return authError(res, emailPolicyError());
     if (getUserByEmail(email)) return authError(res, '该邮箱已注册，请直接登录。', 409);
-    const codeResult = verifyEmailCode(email, 'register', verificationCode);
-    if (!codeResult.ok) return authError(res, codeResult.error);
+    if (
+      verificationFingerprint &&
+      db
+        .prepare('SELECT 1 FROM registration_verifications WHERE fingerprint = ?')
+        .get(verificationFingerprint)
+    ) {
+      return authError(res, '这份邮箱信头已经用于注册，请直接登录。', 409);
+    }
 
     const passwordRecord = hashPassword(password);
     const ts = now();
-    const result = db
-      .prepare(
-        `INSERT INTO users(
-          email, password_hash, password_salt, password_iterations,
-          admin, email_verified, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, 1, ?, ?)`,
-      )
-      .run(
-        emailIdentifier(email),
-        passwordRecord.hash,
-        passwordRecord.salt,
-        PASSWORD_ITERATIONS,
-        ADMIN_EMAILS.has(email) ? 1 : 0,
-        ts,
-        ts,
-      );
+    const emailHash = emailIdentifier(email);
+    let result;
+    db.exec('BEGIN IMMEDIATE;');
+    try {
+      result = db
+        .prepare(
+          `INSERT INTO users(
+            email, password_hash, password_salt, password_iterations,
+            admin, email_verified, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, 1, ?, ?)`,
+        )
+        .run(
+          emailHash,
+          passwordRecord.hash,
+          passwordRecord.salt,
+          PASSWORD_ITERATIONS,
+          ADMIN_EMAILS.has(email) ? 1 : 0,
+          ts,
+          ts,
+        );
+      if (verificationFingerprint) {
+        db.prepare(
+          `INSERT INTO registration_verifications(
+            fingerprint, email_hash, method, verified_at
+          ) VALUES (?, ?, ?, ?)`,
+        ).run(verificationFingerprint, emailHash, verificationSource, ts);
+      }
+      db.exec('COMMIT;');
+    } catch (error) {
+      db.exec('ROLLBACK;');
+      if (String(error.message || '').includes('UNIQUE')) {
+        return authError(res, '该邮箱或邮箱信头已经用于注册，请直接登录。', 409);
+      }
+      throw error;
+    }
     const user = getUserById(result.lastInsertRowid);
     jsonResponse(
       res,
       {
-        ...sessionPayload(user, codeResult.bypassed ? 'dev-email-bypass' : 'email-code'),
-        emailVerificationBypassed: !!codeResult.bypassed,
+        ...sessionPayload(user, verificationSource),
+        verificationMethod: verificationSource,
       },
       201,
     );
+    return;
+  }
+
+  if (endpoint === 'reset-password') {
+    const verificationMethod = String(body.verificationMethod || '').trim();
+    const newPassword = String(body.newPassword || '');
+    if (verificationMethod !== 'email-header') {
+      return authError(
+        res,
+        verificationMethod === 'microsoft'
+          ? 'Microsoft 验证暂不可用。'
+          : '邮箱验证码验证暂不可用，请选择邮箱信头验证。',
+        503,
+      );
+    }
+    if (!EMAIL_HEADER_REGISTRATION_ENABLED) {
+      return authError(res, '邮箱信头验证暂不可用。', 503);
+    }
+    if (!validPassword(newPassword)) {
+      return authError(res, '新密码至少 8 位，并包含大写、小写和数字。');
+    }
+    if (!canVerifyEmailHeader(req)) {
+      return authError(res, '信头验证尝试过于频繁，请稍后再试。', 429);
+    }
+
+    let verification;
+    try {
+      verification = await verifyEducationEmailHeader(body.emailHeader, {
+        validEmail,
+        trustedSigningDomains: NATURE_DKIM_DOMAINS,
+        maxAgeSeconds: EMAIL_HEADER_MAX_AGE_SECONDS,
+      });
+    } catch (error) {
+      return authError(res, error.message || '邮箱信头验证失败。');
+    }
+    const user = getUserByEmail(verification.email);
+    if (!user) return authError(res, '该邮箱尚未注册。', 404);
+    if (
+      db
+        .prepare('SELECT 1 FROM password_reset_verifications WHERE fingerprint = ?')
+        .get(verification.fingerprint)
+    ) {
+      return authError(res, '这份邮箱信头已经用于重置密码，请重新获取邮件。', 409);
+    }
+
+    const passwordRecord = hashPassword(newPassword);
+    db.exec('BEGIN IMMEDIATE;');
+    try {
+      db.prepare(
+        `UPDATE users
+         SET password_hash = ?, password_salt = ?, password_iterations = ?,
+             token_version = token_version + 1, updated_at = ?
+         WHERE id = ?`,
+      ).run(
+        passwordRecord.hash,
+        passwordRecord.salt,
+        PASSWORD_ITERATIONS,
+        now(),
+        user.id,
+      );
+      db.prepare(
+        `INSERT INTO password_reset_verifications(fingerprint, email_hash, verified_at)
+         VALUES (?, ?, ?)`,
+      ).run(verification.fingerprint, emailIdentifier(verification.email), now());
+      db.exec('COMMIT;');
+    } catch (error) {
+      db.exec('ROLLBACK;');
+      if (String(error.message || '').includes('UNIQUE')) {
+        return authError(res, '这份邮箱信头已经用于重置密码，请重新获取邮件。', 409);
+      }
+      throw error;
+    }
+    const updated = getUserById(user.id);
+    clearLoginFailures(verification.email);
+    jsonResponse(res, {
+      ...sessionPayload(updated, 'email-header-password-reset'),
+      passwordReset: true,
+    });
     return;
   }
 
@@ -2754,13 +2985,13 @@ server.listen(PORT, HOST, () => {
       : 'No additional registration domains configured.',
   );
   console.log(
-    MAIL_SERVICE_URL
-      ? `Mail service: ${MAIL_SERVICE_URL}`
-      : 'Mail service is not configured; only explicit development bypass is available.',
+    EMAIL_HEADER_REGISTRATION_ENABLED
+      ? `Email header registration enabled (${Math.round(EMAIL_HEADER_MAX_AGE_SECONDS / 3600)}h maximum age).`
+      : 'Email header registration disabled.',
   );
   console.log(
-    EMAIL_VERIFICATION_OPTIONAL
-      ? 'Email verification is optional in dev: blank code passes.'
-      : 'Email verification is required.',
+    EMAIL_CODE_REGISTRATION_ENABLED
+      ? `Email code registration enabled; mail service: ${MAIL_SERVICE_URL || 'not configured'}.`
+      : 'Email code registration disabled.',
   );
 });
