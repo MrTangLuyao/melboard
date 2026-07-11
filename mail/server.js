@@ -33,7 +33,7 @@ const RECIPIENT_HASH_SECRET = String(
   process.env.PLANA_MAIL_RECIPIENT_HASH_SECRET || '',
 ).trim();
 const RECIPIENT_DOMAINS = String(
-  process.env.PLANA_MAIL_RECIPIENT_DOMAINS || 'unimelb.edu.au,melboard.com',
+  process.env.PLANA_MAIL_RECIPIENT_DOMAINS || 'unimelb.edu.au,melboard.com,melboard.org',
 )
   .split(',')
   .map((item) => item.trim().toLowerCase().replace(/^@/, ''))

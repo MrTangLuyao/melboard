@@ -11,6 +11,10 @@ const {
   parseTrustedDomains,
   verifyEducationEmailHeader,
 } = require('./email-header-verification');
+const {
+  normalizeAllowedDomains,
+  validRegistrationEmail,
+} = require('./email-domain-policy');
 
 const PORT = Number(process.env.PORT || 8000);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -67,10 +71,7 @@ const NATURE_DKIM_DOMAINS = parseTrustedDomains(
   process.env.PLANA_NATURE_DKIM_DOMAINS,
 );
 const EMAIL_DOMAIN_ALLOWLIST = new Set(
-  String(process.env.PLANA_EMAIL_DOMAIN_ALLOWLIST || '')
-    .split(',')
-    .map((item) => item.trim().toLowerCase().replace(/^@/, ''))
-    .filter(Boolean),
+  normalizeAllowedDomains(process.env.PLANA_EMAIL_DOMAIN_ALLOWLIST),
 );
 const MAIL_SERVICE_URL = String(process.env.PLANA_MAIL_SERVICE_URL || '')
   .trim()
@@ -409,11 +410,7 @@ function issueToken(user, source = 'password') {
 }
 
 function validEmail(email) {
-  const match = normalizeEmail(email).match(/^[^\s@]+@([^\s@]+)$/);
-  if (!match) return false;
-  const domain = match[1];
-  if (domain === 'unimelb.edu.au' || domain.endsWith('.unimelb.edu.au')) return true;
-  return EMAIL_DOMAIN_ALLOWLIST.has(domain);
+  return validRegistrationEmail(email, [...EMAIL_DOMAIN_ALLOWLIST]);
 }
 
 function emailPolicyError() {

@@ -70,7 +70,7 @@ PLANA_MAIL_PROVIDER=smtp
 PLANA_MAIL_DATA_DIR=/var/lib/melboard/mail
 PLANA_MAIL_FROM_ADDRESS=noreply@mail.melboard.org
 PLANA_MAIL_FROM_NAME=墨大树洞
-PLANA_MAIL_RECIPIENT_DOMAINS=unimelb.edu.au,melboard.com
+PLANA_MAIL_RECIPIENT_DOMAINS=unimelb.edu.au,melboard.com,melboard.org
 PLANA_MAIL_SMTP_HOST=mail.melboard.org
 PLANA_MAIL_SMTP_PORT=587
 PLANA_MAIL_SMTP_SECURE=0
@@ -92,7 +92,7 @@ PLANA_FRONTEND_URL=https://<APP_DOMAIN>
 PLANA_DATA_DIR=/var/lib/melboard/backend
 PLANA_JWT_SECRET=<随机 Token 密钥>
 PLANA_EMAIL_LOOKUP_SECRET=<随机邮箱索引密钥>
-PLANA_EMAIL_DOMAIN_ALLOWLIST=melboard.com
+PLANA_EMAIL_DOMAIN_ALLOWLIST=melboard.com,melboard.org
 PLANA_ADMIN_EMAILS=<逐个列出的管理员完整邮箱，英文逗号分隔>
 PLANA_EMAIL_HEADER_REGISTRATION_ENABLED=1
 PLANA_EMAIL_HEADER_MAX_AGE_SECONDS=172800
@@ -104,7 +104,7 @@ PLANA_EMAIL_VERIFICATION_OPTIONAL=0
 PLANA_EMAIL_DEV_CODE=0
 ```
 
-墨大邮箱规则已内置，接受 `unimelb.edu.au` 及其子域名。`PLANA_EMAIL_DOMAIN_ALLOWLIST` 只额外允许注册，不会自动授予管理员权限；管理员必须同时出现在 `PLANA_ADMIN_EMAILS` 的精确邮箱列表中。
+墨大邮箱与 `melboard.org` 规则已内置，并接受各自子域名。`PLANA_EMAIL_DOMAIN_ALLOWLIST` 只额外允许注册，不会自动授予管理员权限；管理员必须同时出现在 `PLANA_ADMIN_EMAILS` 的精确邮箱列表中。
 
 ## 5. 安装与构建
 

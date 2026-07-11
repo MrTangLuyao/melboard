@@ -32,7 +32,7 @@ PLANA_EMAIL_VERIFICATION_OPTIONAL=1 PLANA_EMAIL_DEV_CODE=1 node server.js
 - `PLANA_FRONTEND_URL`：前端公开地址
 - `PLANA_JWT_SECRET`：Token 签名密钥；生产环境至少 32 个字符
 - `PLANA_EMAIL_LOOKUP_SECRET`：邮箱不可逆索引密钥；生产环境至少 32 个字符，投入使用后不得随意更换
-- `PLANA_EMAIL_DOMAIN_ALLOWLIST`：除墨大域名外允许注册的完整域名，例如 `melboard.com`
+- `PLANA_EMAIL_DOMAIN_ALLOWLIST`：除内置的墨大与 `melboard.org` 外，额外允许注册的域名，例如 `melboard.com`
 - `PLANA_ADMIN_EMAILS`：授予管理员权限的精确邮箱列表；域名白名单本身不会授予权限
 - `PLANA_MAIL_SERVICE_URL`：独立邮件服务地址，例如 `http://127.0.0.1:8010`
 - `PLANA_MAIL_INTERNAL_SECRET`：后端与邮件服务共享的内部鉴权密钥
@@ -43,7 +43,7 @@ PLANA_EMAIL_VERIFICATION_OPTIONAL=1 PLANA_EMAIL_DEV_CODE=1 node server.js
 
 验证码的生成、哈希保存、有效期、尝试次数和校验已经实现，真实投递由 [`../mail`](../mail) 服务承担。只有启用验证码注册时才需要配置邮件服务；后端不会把验证码写入日志。
 
-用户邮箱只以 HMAC 索引保存在数据库中，管理接口不会返回邮箱。默认允许 `unimelb.edu.au` 及其子域名注册；额外白名单只接受完整域名匹配，不接受相似后缀。管理员权限必须再通过 `PLANA_ADMIN_EMAILS` 精确授予。
+用户邮箱只以 HMAC 索引保存在数据库中，管理接口不会返回邮箱。默认允许 `unimelb.edu.au`、`melboard.org` 及其子域名注册；额外白名单也安全支持子域，但不会接受 `evilmelboard.org` 这样的相似后缀。管理员权限必须再通过 `PLANA_ADMIN_EMAILS` 精确授予。
 
 ## 注册验证方式
 
