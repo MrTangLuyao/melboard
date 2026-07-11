@@ -390,13 +390,75 @@ body.redesign-ui select:focus {
   font-size: 12px;
 }
 
-.r-post-body {
+.r-post-content {
+  position: relative;
   min-height: 0;
   flex: 1 1 auto;
+}
+
+.r-post-body {
+  height: 100%;
   overflow: auto;
   overscroll-behavior: contain;
   font-size: 16px;
   line-height: 1.65;
+}
+
+.r-post.is-collapsible:not(.is-expanded) .r-post-body {
+  overflow: hidden;
+}
+
+.r-post.is-collapsible:not(.is-expanded) {
+  height: calc(var(--r-post-height) + 52px);
+}
+
+.r-post.is-collapsible:not(.is-expanded) .r-post-content::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 34px;
+  background: linear-gradient(to bottom, transparent, var(--r-paper) 88%);
+  pointer-events: none;
+}
+
+.r-post.is-expanded {
+  height: auto;
+  min-height: var(--r-post-height);
+}
+
+.r-post.is-expanded .r-post-content {
+  flex: 0 0 auto;
+}
+
+.r-post.is-expanded .r-post-body {
+  height: auto;
+  overflow: visible;
+}
+
+.r-post-expand {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: var(--r-control-radius);
+  background: var(--r-paper);
+  color: var(--r-primary);
+  font-size: 13px;
+  font-weight: 850;
+  box-shadow: 0 3px 12px rgba(20, 32, 34, 0.08);
+}
+
+.r-post.is-expanded .r-post-expand {
+  position: static;
+  display: block;
+  width: fit-content;
+  margin: 10px auto 0;
+  background: var(--r-primary-soft);
+  box-shadow: none;
 }
 
 .r-post-body .markdown-body p {
@@ -546,7 +608,8 @@ body.redesign-ui .r-tag {
 
 body.redesign-ui .r-post-actions button,
 body.redesign-ui .r-tag-row button,
-body.redesign-ui .r-comment-reply {
+body.redesign-ui .r-comment-reply,
+body.redesign-ui .r-post-expand {
   border: 0;
   background: #f1f4f4;
   color: #516066;
@@ -1116,7 +1179,8 @@ body.redesign-ui .r-markdown-switch input:focus {
   min-width: 128px;
 }
 
-.r-setting-switch {
+.r-setting-switch,
+.r-setting-update {
   min-height: 56px;
   display: flex;
   align-items: center;
@@ -1124,17 +1188,24 @@ body.redesign-ui .r-markdown-switch input:focus {
   gap: 12px;
 }
 
-.r-setting-switch > span {
+.r-setting-switch > span,
+.r-setting-update > span {
   display: grid;
   gap: 3px;
 }
 
-.r-setting-switch small {
+.r-setting-switch small,
+.r-setting-update small {
   color: var(--r-muted);
 }
 
 .r-setting-switch .r-markdown-switch {
   flex: 0 0 auto;
+}
+
+.r-setting-update > button {
+  flex: 0 0 auto;
+  min-width: 116px;
 }
 
 .r-mobile-nav {
@@ -1391,7 +1462,8 @@ body.redesign-ui.root-dark-mode select {
 
 body.redesign-ui.root-dark-mode .r-post-actions button,
 body.redesign-ui.root-dark-mode .r-tag-row button,
-body.redesign-ui.root-dark-mode .r-comment-reply {
+body.redesign-ui.root-dark-mode .r-comment-reply,
+body.redesign-ui.root-dark-mode .r-post-expand {
   background: #22292c;
   color: var(--r-muted);
 }
@@ -1603,6 +1675,23 @@ body.redesign-ui.root-dark-mode .r-tag-row button.active {
     -webkit-overflow-scrolling: touch;
     gap: 9px;
     scroll-padding: 10px 0;
+  }
+
+  .r-detail-dialog .r-detail.is-post-expanded {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .r-detail-dialog .r-detail.is-post-expanded .r-comments {
+    min-height: auto;
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+
+  .r-detail-dialog .r-detail.is-post-expanded .r-reply {
+    position: sticky;
+    bottom: 0;
   }
 
   .r-detail-dialog .r-reply {

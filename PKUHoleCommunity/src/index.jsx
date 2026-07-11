@@ -8,6 +8,7 @@ import { RedesignAdmin } from './redesign/RedesignAdmin';
 import { DeveloperSettings } from './DeveloperSettings';
 import { installDeveloperRequestDelay } from './infrastructure/const';
 import { registerSW } from 'virtual:pwa-register';
+import { forceAppUpdate, installAppUpdateChecks } from './appUpdate';
 
 const path = window.location.pathname;
 const isRedesignAdmin = path.startsWith('/admin-modern');
@@ -41,4 +42,10 @@ ReactDOM.render(
   </>,
   document.getElementById('root'),
 );
-registerSW({ immediate: true });
+registerSW({
+  immediate: true,
+  onNeedRefresh() {
+    forceAppUpdate().catch((error) => console.warn('自动更新失败', error));
+  },
+});
+installAppUpdateChecks();

@@ -1,6 +1,7 @@
 import React, { PureComponent } from 'react';
 
 import copy from 'copy-to-clipboard';
+import { checkForAppUpdate } from './appUpdate';
 
 import './Config.css';
 
@@ -316,6 +317,7 @@ class ConfigSelect extends PureComponent {
 export class ConfigUI extends PureComponent {
   constructor(props) {
     super(props);
+    this.state = { updateBusy: false };
     this.save_changes_bound = this.save_changes.bind(this);
   }
 
@@ -332,6 +334,17 @@ export class ConfigUI extends PureComponent {
       window.config = {};
       save_config();
       window.location.reload();
+    }
+  }
+
+  async update_app() {
+    if (this.state.updateBusy) return;
+    this.setState({ updateBusy: true });
+    try {
+      await checkForAppUpdate();
+    } catch (error) {
+      this.setState({ updateBusy: false });
+      alert(`更新失败：${error.message}`);
     }
   }
 
@@ -469,6 +482,17 @@ export class ConfigUI extends PureComponent {
             name="自动人机验证"
             description="启用后，将自动完成人机验证。不稳定。"
           />
+        </div>
+        <div className="box">
+          <div className="config-update-row">
+            <span>
+              <b>网页更新</b>
+              <small>清理旧缓存并获取最新版本</small>
+            </span>
+            <button disabled={this.state.updateBusy} onClick={this.update_app.bind(this)}>
+              {this.state.updateBusy ? '更新中…' : '检查并更新'}
+            </button>
+          </div>
         </div>
         <div className="box">
           <p>

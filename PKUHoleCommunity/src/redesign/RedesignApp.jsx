@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import copy from 'copy-to-clipboard';
 import { Markdown } from '../Markdown';
 import { load_config, save_config } from '../Config';
+import { checkForAppUpdate } from '../appUpdate';
 import { MelbourneLoginModal } from '../MelbourneLoginModal';
 import treeholeLogo from '../infrastructure/appicon/melbourne-treehole.svg';
 import { RedesignAPI, IMAGE_BASE, isAdminToken } from './api';
@@ -291,9 +292,48 @@ function AnnouncementStrip({ token }) {
   );
 }
 
-function PostCard({ post, token, admin, onOpen, onRefresh, onTag }) {
+function PostCard({ post, token, admin, onOpen, onRefresh, onTag, onExpandedChange }) {
   const [busy, setBusy] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [needsExpand, setNeedsExpand] = useState(false);
+  const articleRef = useRef(null);
+  const bodyRef = useRef(null);
   const score = (Number(post.up_votes) || 0) - (Number(post.down_votes) || 0);
+
+  useEffect(() => {
+    setExpanded(false);
+    setNeedsExpand(false);
+    if (onExpandedChange) onExpandedChange(false);
+  }, [post.pid]);
+
+  useLayoutEffect(() => {
+    if (expanded || !bodyRef.current) return undefined;
+    const body = bodyRef.current;
+    const measure = () => setNeedsExpand(body.scrollHeight > body.clientHeight + 2);
+    measure();
+    const frame = window.requestAnimationFrame(measure);
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+    if (observer) observer.observe(body);
+    window.addEventListener('resize', measure);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      if (observer) observer.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [expanded, post.text, post.type, post.url]);
+
+  const toggleExpanded = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const next = !expanded;
+    setExpanded(next);
+    if (onExpandedChange) onExpandedChange(next);
+    if (!next) {
+      window.requestAnimationFrame(() => {
+        articleRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      });
+    }
+  };
 
   const react = async (status, event) => {
     event.stopPropagation();
@@ -367,7 +407,12 @@ function PostCard({ post, token, admin, onOpen, onRefresh, onTag }) {
   };
 
   return (
-    <article className={`r-post${busy ? ' is-busy' : ''}`} aria-busy={busy} onClick={() => !busy && onOpen(post.pid)}>
+    <article
+      ref={articleRef}
+      className={`r-post${busy ? ' is-busy' : ''}${needsExpand ? ' is-collapsible' : ''}${expanded ? ' is-expanded' : ''}`}
+      aria-busy={busy}
+      onClick={() => !busy && onOpen(post.pid)}
+    >
       {busy && <div className="r-post-pending"><LoadingIndicator label="同步中" compact /></div>}
       <header className="r-post-head">
         <button className="r-pid" disabled={busy} onClick={(event) => { event.stopPropagation(); onOpen(post.pid); }}>#{post.pid}</button>
@@ -375,9 +420,21 @@ function PostCard({ post, token, admin, onOpen, onRefresh, onTag }) {
         {!!post.room_id && <span>{post.room_id}区</span>}
         <time>{formatTime(post.timestamp)}</time>
       </header>
-      <div className="r-post-body">
-        <Markdown text={post.text} />
-        {post.type === 'image' && post.url && <img className="r-post-image" src={IMAGE_BASE + post.url} alt="" />}
+      <div className="r-post-content">
+        <div ref={bodyRef} className="r-post-body">
+          <Markdown text={post.text} />
+          {post.type === 'image' && post.url && <img className="r-post-image" src={IMAGE_BASE + post.url} alt="" />}
+        </div>
+        {needsExpand && (
+          <button
+            type="button"
+            className="r-post-expand"
+            aria-expanded={expanded}
+            onClick={toggleExpanded}
+          >
+            {expanded ? '收起' : '展开'}
+          </button>
+        )}
       </div>
       <footer className="r-post-actions">
         <button disabled={busy} className={Number(post.reaction_status) === 1 ? 'active' : ''} onClick={(event) => react(1, event)}>▲ {score}</button>
@@ -468,6 +525,7 @@ function Detail({ pid, focusFloor, token, admin, config, onClose, onChanged, onT
   const [replyBusy, setReplyBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [postExpanded, setPostExpanded] = useState(false);
   const replyRef = useRef(null);
   const replyFormRef = useRef(null);
   const loadedRef = useRef(false);
@@ -495,6 +553,7 @@ function Detail({ pid, focusFloor, token, admin, config, onClose, onChanged, onT
     loadedRef.current = false;
     setPost(null);
     setComments([]);
+    setPostExpanded(false);
     setLoading(true);
     load();
   }, [pid]);
@@ -590,9 +649,9 @@ function Detail({ pid, focusFloor, token, admin, config, onClose, onChanged, onT
     <Dialog title={post ? `#${post.pid}` : `#${pid}`} onClose={onClose} wide className="r-detail-dialog">
       {loading && <DetailSkeleton />}
       {post && (
-        <div className="r-detail">
+        <div className={`r-detail${postExpanded ? ' is-post-expanded' : ''}`}>
           {refreshing && <div className="r-detail-refresh"><LoadingIndicator label="同步中" compact /></div>}
-          <PostCard post={post} token={token} admin={admin} onOpen={() => {}} onRefresh={load} onTag={(nextTag) => { onTag(nextTag); onClose(); }} />
+          <PostCard post={post} token={token} admin={admin} onOpen={() => {}} onRefresh={load} onExpandedChange={setPostExpanded} onTag={(nextTag) => { onTag(nextTag); onClose(); }} />
           <div className="r-toolbar">
             <button className="r-soft" onClick={() => setReversed(!reversed)}>{reversed ? '正序' : '倒序'}</button>
             {post.can_delete && <button className="r-soft danger" onClick={deletePost}>删除</button>}
@@ -686,6 +745,7 @@ function AccountView({ token, user, setToken, refreshUser, config, setConfig }) 
   const [oldPass, setOldPass] = useState('');
   const [newPass, setNewPass] = useState('');
   const [passwordBusy, setPasswordBusy] = useState(false);
+  const [updateBusy, setUpdateBusy] = useState(false);
   const banText = user && user.bannedAt
     ? user.bannedUntil ? `账号封禁至 ${formatTime(user.bannedUntil)}` : '账号已被永久封禁'
     : '账号状态正常';
@@ -714,6 +774,17 @@ function AccountView({ token, user, setToken, refreshUser, config, setConfig }) 
       alert(error.message);
     } finally {
       setPasswordBusy(false);
+    }
+  };
+
+  const updateApp = async () => {
+    if (updateBusy) return;
+    setUpdateBusy(true);
+    try {
+      await checkForAppUpdate();
+    } catch (error) {
+      setUpdateBusy(false);
+      alert(`更新失败：${error.message}`);
     }
   };
 
@@ -768,6 +839,15 @@ function AccountView({ token, user, setToken, refreshUser, config, setConfig }) 
             label="Markdown"
             onChange={(enabled) => updateConfig({ markdown_enabled: enabled })}
           />
+        </div>
+        <div className="r-setting-update">
+          <span>
+            <b>网页更新</b>
+            <small>清理旧缓存并获取最新版本</small>
+          </span>
+          <button className="r-soft" disabled={updateBusy} onClick={updateApp}>
+            {updateBusy ? <LoadingIndicator label="更新中" compact /> : '检查并更新'}
+          </button>
         </div>
       </article>
     </section>

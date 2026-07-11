@@ -29,3 +29,24 @@
     margin: .5em auto 1em;
     box-shadow: 0 1px 5px rgba(0,0,0,.4);
 }
+
+.config-update-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1em;
+}
+
+.config-update-row span {
+    display: grid;
+    gap: .25em;
+}
+
+.config-update-row small {
+    opacity: .7;
+}
+
+.config-update-row button {
+    flex: 0 0 auto;
+    min-width: 8em;
+}

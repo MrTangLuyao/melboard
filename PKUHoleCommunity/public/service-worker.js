@@ -1,5 +1,5 @@
 import { registerRoute } from 'workbox-routing';
-import { precacheAndRoute } from 'workbox-precaching';
+import { cleanupOutdatedCaches, precacheAndRoute } from 'workbox-precaching';
 import { setCacheNameDetails, clientsClaim } from 'workbox-core';
 import { CacheFirst } from 'workbox-strategies';
 import { ExpirationPlugin } from 'workbox-expiration';
@@ -18,6 +18,18 @@ self.addEventListener('message', (event) => {
 });
 
 clientsClaim();
+cleanupOutdatedCaches();
+
+// A newly activated worker also refreshes tabs still running an older bundle.
+// This is essential for the classic UI, whose previous bundle may stay open
+// for days without another full navigation.
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window' }).then((clients) =>
+      Promise.all(clients.map((client) => client.navigate(client.url))),
+    ),
+  );
+});
 
 precacheAndRoute(self.__WB_MANIFEST, {});
 

@@ -5,15 +5,29 @@ import { VitePWA } from 'vite-plugin-pwa';
 import { version } from './package.json';
 
 process.env.REACT_APP_VERSION = version;
+const buildId = new Date().toISOString();
 
 export default defineConfig({
   plugins: [
     react(),
     splitVendorChunkPlugin(),
+    {
+      name: 'melboard-build-version',
+      generateBundle() {
+        this.emitFile({
+          type: 'asset',
+          fileName: 'version.json',
+          source: JSON.stringify({ buildId }),
+        });
+      },
+    },
     VitePWA({
       registerType: 'autoUpdate',
       strategies: 'injectManifest',
       filename: 'service-worker.js',
+      injectManifest: {
+        globIgnores: ['**/version.json'],
+      },
       manifest: {
         short_name: '墨大树洞',
         name: '墨大树洞',
@@ -36,6 +50,9 @@ export default defineConfig({
       },
     }),
   ],
+  define: {
+    __APP_BUILD_ID__: JSON.stringify(buildId),
+  },
   envPrefix: ['VITE_', 'REACT_APP_'],
   build: {
     outDir: 'build',
