@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import ReactDOM from 'react-dom';
 import {
   PLANA_DEFAULT_ROOT,
@@ -16,6 +16,7 @@ export function DeveloperSettings() {
   const [requestRoot, setRequestRoot] = useState(PLANA_ROOT);
   const [requestDelay, setRequestDelay] = useState(getDeveloperRequestDelay());
   const [status, setStatus] = useState('');
+  const backdropPressedRef = useRef(false);
 
   useEffect(() => {
     const update = (event) => setAltVisible(!!(event && event.altKey));
@@ -89,8 +90,17 @@ export function DeveloperSettings() {
         <div
           className="plana-developer-overlay"
           role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setOpen(false);
+          onPointerDown={(event) => {
+            backdropPressedRef.current = event.target === event.currentTarget;
+          }}
+          onPointerUp={(event) => {
+            const shouldClose =
+              backdropPressedRef.current && event.target === event.currentTarget;
+            backdropPressedRef.current = false;
+            if (shouldClose) setOpen(false);
+          }}
+          onPointerCancel={() => {
+            backdropPressedRef.current = false;
           }}
         >
           <section

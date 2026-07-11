@@ -1,40 +1,23 @@
-# 当前生产部署状态
+# 部署状态记录模板
 
-更新时间：2026-07-10
+本文件不再保存生产 IP、账号或当前运行细节，避免公开仓库变成基础设施清单。实际状态应记录在私有运维系统中。
 
-## 已上线
+## 发布信息
 
-- 服务器：`207.211.149.141`，Ubuntu 24.04 LTS
-- 主站：`https://melboard.org`
-- `www`：永久跳转到主站
-- API：`https://api.melboard.org`
-- 邮件管理：`https://mail.melboard.org/admin/`
-- Node.js：独立安装于 `/opt/node26`，不影响服务器原有 Node.js 应用
-- 进程：Nginx、后端、邮件服务、Postfix、OpenDKIM 均由 systemd 管理
-- 证书：Let's Encrypt 自动续期已配置
-- 运行数据：`/var/lib/melboard/`
-- 私密环境变量：`/etc/melboard/`
+- 版本或提交：`<COMMIT_SHA>`
+- 发布时间：`<UTC_TIMESTAMP>`
+- 前端域名：`<APP_DOMAIN>`
+- API 域名：`<API_DOMAIN>`
+- 部署负责人：`<OPERATOR>`
 
-现有 `drop.louie1.com` 与 PM2 服务保持不变。
+## 验收结果
 
-## 邮件状态
+- [ ] 前端加载的是本次构建的带哈希资源
+- [ ] `/api/health` 正常且 CORS 来源正确
+- [ ] 注册、登录、发帖、回复、举报和管理流程通过
+- [ ] 邮箱验证码发送成功，邮件认证结果通过
+- [ ] 数据库和上传文件已备份并验证可恢复
+- [ ] 浏览器旧缓存和开发者请求地址覆盖已验证
+- [ ] 慢速网络与移动端布局已验证
 
-应用到本机 Postfix 的投递链路已通过，邮件具有 `d=melboard.org; s=mail` 的 DKIM 签名，测试队列已清空。
-
-真实外发仍依赖 `DNS_REQUIRED.md` 中的外部设置：
-
-1. Cloudflare 发布 SPF、DKIM、DMARC。
-2. Oracle Cloud 为服务器 IP 设置 PTR。
-3. Oracle Cloud 解除出站 TCP 25 限制。
-
-在以上三项完成前，不应将“进入本机队列”视为邮件已送达。
-
-## 管理凭据
-
-邮件管理密码未写入仓库，服务器上仅 root 可读取：
-
-```bash
-sudo cat /root/melboard-mail-admin-password
-```
-
-`PLANA_ADMIN_EMAILS` 当前为空；确定首位树洞管理员邮箱后，需要写入 `/etc/melboard/backend.env` 并重启 `melboard-backend`。
+服务器私密环境变量、数据库、邮件内容、DKIM 私钥和备份均不得写入此文件。

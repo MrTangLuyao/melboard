@@ -398,14 +398,10 @@ body.redesign-ui select:focus {
 
 .r-post-body {
   height: 100%;
-  overflow: auto;
-  overscroll-behavior: contain;
+  overflow: hidden;
+  touch-action: pan-y;
   font-size: 16px;
   line-height: 1.65;
-}
-
-.r-post.is-collapsible:not(.is-expanded) .r-post-body {
-  overflow: hidden;
 }
 
 .r-post.is-collapsible:not(.is-expanded) {

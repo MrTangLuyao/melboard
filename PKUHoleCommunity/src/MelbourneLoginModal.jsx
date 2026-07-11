@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import ReactDOM from 'react-dom';
 import { PLANA_ROOT } from './infrastructure/const';
 import treeholeLogo from './infrastructure/appicon/melbourne-treehole.svg';
@@ -11,9 +11,8 @@ const OUTLOOK_HEADER_GUIDE =
   'https://public.wallesspku.org/static/outlook_header.png';
 const DEFAULT_REGISTRATION_CONFIG = {
   methods: {
-    emailCode: { enabled: false },
+    emailCode: { enabled: true },
     emailHeader: { enabled: true },
-    microsoft: { enabled: false },
   },
   natureResetUrl: NATURE_RESET_URL,
   emailHeaderMaxAgeHours: 48,
@@ -32,7 +31,7 @@ export function MelbourneLoginModal({
   const [newPassword, setNewPassword] = useState('');
   const [verificationCode, setVerificationCode] = useState('');
   const [emailHeader, setEmailHeader] = useState('');
-  const [registrationMethod, setRegistrationMethod] = useState('email-header');
+  const [registrationMethod, setRegistrationMethod] = useState('email-code');
   const [registrationConfig, setRegistrationConfig] = useState(
     DEFAULT_REGISTRATION_CONFIG,
   );
@@ -43,6 +42,7 @@ export function MelbourneLoginModal({
   const [loading, setLoading] = useState(false);
   const [sendingCode, setSendingCode] = useState(false);
   const [showAdvancedAuth, setShowAdvancedAuth] = useState(false);
+  const backdropPressedRef = useRef(false);
 
   useEffect(() => {
     const updateAdvancedAuth = (event) => {
@@ -67,16 +67,20 @@ export function MelbourneLoginModal({
         if (!response.ok) throw new Error('注册方式读取失败');
         return response.json();
       })
-      .then((data) =>
-        setRegistrationConfig({
+      .then((data) => {
+        const nextConfig = {
           ...DEFAULT_REGISTRATION_CONFIG,
           ...data,
           methods: {
             ...DEFAULT_REGISTRATION_CONFIG.methods,
             ...(data.methods || {}),
           },
-        }),
-      )
+        };
+        setRegistrationConfig(nextConfig);
+        setRegistrationMethod(
+          nextConfig.methods.emailCode.enabled ? 'email-code' : 'email-header',
+        );
+      })
       .catch((error) => {
         if (error.name !== 'AbortError') {
           setRegistrationConfig(DEFAULT_REGISTRATION_CONFIG);
@@ -89,7 +93,7 @@ export function MelbourneLoginModal({
     setStatus('');
     setNotice('');
     setCodeNotice('');
-    if (m === 'register' || m === 'forgot') setRegistrationMethod('email-header');
+    if (m === 'register' || m === 'forgot') setRegistrationMethod('email-code');
     setMode(m);
   };
 
@@ -118,7 +122,10 @@ export function MelbourneLoginModal({
       const response = await fetch(`${AUTH_API}/send-verification-code`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: targetEmail, purpose: 'register' }),
+        body: JSON.stringify({
+          email: targetEmail,
+          purpose: mode === 'forgot' ? 'reset' : 'register',
+        }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || '验证码发送失败。');
@@ -146,6 +153,8 @@ export function MelbourneLoginModal({
         endpoint = 'reset-password';
         body = {
           verificationMethod: registrationMethod,
+          email,
+          verificationCode,
           emailHeader,
           newPassword,
         };
@@ -186,8 +195,57 @@ export function MelbourneLoginModal({
     }
   };
 
+  const verificationMethods = (
+    <div className="mel-register-methods" aria-label="选择验证方式">
+      <button
+        type="button"
+        className={`mel-register-method${
+          registrationMethod === 'email-code' ? ' is-selected' : ''
+        }`}
+        disabled={!registrationConfig.methods.emailCode.enabled}
+        onClick={() => setRegistrationMethod('email-code')}
+      >
+        <span>
+          <strong>邮箱验证（推荐）</strong>
+          <small>接收一次性验证码完成验证</small>
+        </span>
+      </button>
+      <button
+        type="button"
+        className={`mel-register-method${
+          registrationMethod === 'email-header' ? ' is-selected' : ''
+        }`}
+        disabled={!registrationConfig.methods.emailHeader.enabled}
+        onClick={() => setRegistrationMethod('email-header')}
+      >
+        <span>
+          <strong>邮箱信头验证（备用）</strong>
+          <small>使用 Nature 邮件信头确认教育邮箱</small>
+        </span>
+      </button>
+    </div>
+  );
+
   return ReactDOM.createPortal(
-    <div className="mel-login-mask" role="dialog" aria-modal="true">
+    <div
+      className="mel-login-mask"
+      role="dialog"
+      aria-modal="true"
+      onPointerDown={(event) => {
+        backdropPressedRef.current = event.target === event.currentTarget;
+      }}
+      onPointerUp={(event) => {
+        const shouldClose =
+          closable &&
+          backdropPressedRef.current &&
+          event.target === event.currentTarget;
+        backdropPressedRef.current = false;
+        if (shouldClose && onClose) onClose();
+      }}
+      onPointerCancel={() => {
+        backdropPressedRef.current = false;
+      }}
+    >
       <div
         className={`mel-login-card${
           mode === 'register' || mode === 'forgot' ? ' mel-login-card-register' : ''
@@ -232,42 +290,43 @@ export function MelbourneLoginModal({
             )}
             {mode === 'forgot' && (
               <>
-                <div className="mel-register-methods" aria-label="选择验证方式">
-                  <button
-                    type="button"
-                    className="mel-register-method"
-                    disabled
-                  >
-                    <span>
-                      <strong>邮箱验证码验证</strong>
-                      <small>向教育邮箱发送一次性验证码</small>
-                    </span>
-                    <em>暂不可用</em>
-                  </button>
-                  <button
-                    type="button"
-                    className="mel-register-method is-selected"
-                    onClick={() => setRegistrationMethod('email-header')}
-                  >
-                    <span>
-                      <strong>邮箱信头验证</strong>
-                      <small>使用 Nature 发来的邮件确认教育邮箱</small>
-                    </span>
-                    <em>当前可用</em>
-                  </button>
-                  <button
-                    type="button"
-                    className="mel-register-method"
-                    disabled
-                  >
-                    <span>
-                      <strong>Microsoft 验证</strong>
-                      <small>使用学校 Microsoft 账号确认身份</small>
-                    </span>
-                    <em>暂不可用</em>
-                  </button>
-                </div>
-                <section className="mel-header-guide">
+                {verificationMethods}
+                {registrationMethod === 'email-code' && (
+                  <>
+                    <label>墨大邮箱</label>
+                    <input
+                      type="email"
+                      value={email}
+                      placeholder="name@student.unimelb.edu.au"
+                      onChange={(e) => setEmail(e.target.value)}
+                      required
+                    />
+                    <label>邮箱验证码</label>
+                    <div className="mel-login-code-row">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        value={verificationCode}
+                        placeholder="输入邮件中的验证码"
+                        onChange={(e) => setVerificationCode(e.target.value)}
+                        required
+                      />
+                      <button
+                        type="button"
+                        onClick={sendVerificationCode}
+                        disabled={sendingCode}
+                      >
+                        {sendingCode ? '发送中' : '发送'}
+                      </button>
+                    </div>
+                    {codeNotice && (
+                      <p className="mel-login-notice">{codeNotice}</p>
+                    )}
+                  </>
+                )}
+                {registrationMethod === 'email-header' && (
+                  <section className="mel-header-guide">
                   <div className="mel-header-step">
                     <span>1</span>
                     <p>
@@ -310,7 +369,8 @@ export function MelbourneLoginModal({
                     仅接受最近 {registrationConfig.emailHeaderMaxAgeHours || 48}{' '}
                     小时内由 Nature 签名的邮件，信头不会被保存。
                   </p>
-                </section>
+                  </section>
+                )}
                 <label>新密码</label>
                 <input
                   type="password"
@@ -343,54 +403,7 @@ export function MelbourneLoginModal({
             )}
             {mode === 'register' && (
               <>
-                <div className="mel-register-methods" aria-label="选择验证方式">
-                  <button
-                    type="button"
-                    className="mel-register-method"
-                    disabled={!registrationConfig.methods.emailCode.enabled}
-                    onClick={() => setRegistrationMethod('email-code')}
-                  >
-                    <span>
-                      <strong>邮箱验证码验证</strong>
-                      <small>向教育邮箱发送一次性验证码</small>
-                    </span>
-                    <em>
-                      {registrationConfig.methods.emailCode.enabled
-                        ? '选择'
-                        : '暂不可用'}
-                    </em>
-                  </button>
-                  <button
-                    type="button"
-                    className={`mel-register-method${
-                      registrationMethod === 'email-header' ? ' is-selected' : ''
-                    }`}
-                    disabled={!registrationConfig.methods.emailHeader.enabled}
-                    onClick={() => setRegistrationMethod('email-header')}
-                  >
-                    <span>
-                      <strong>邮箱信头验证</strong>
-                      <small>使用 Nature 发来的邮件确认教育邮箱</small>
-                    </span>
-                    <em>当前可用</em>
-                  </button>
-                  <button
-                    type="button"
-                    className="mel-register-method"
-                    disabled={!registrationConfig.methods.microsoft.enabled}
-                    onClick={() => setRegistrationMethod('microsoft')}
-                  >
-                    <span>
-                      <strong>Microsoft 验证</strong>
-                      <small>使用学校 Microsoft 账号确认身份</small>
-                    </span>
-                    <em>
-                      {registrationConfig.methods.microsoft.enabled
-                        ? '选择'
-                        : '暂不可用'}
-                    </em>
-                  </button>
-                </div>
+                {verificationMethods}
 
                 {registrationMethod === 'email-header' && (
                   <section className="mel-header-guide">
@@ -460,9 +473,12 @@ export function MelbourneLoginModal({
                     <div className="mel-login-code-row">
                       <input
                         type="text"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
                         value={verificationCode}
                         placeholder="输入邮件中的验证码"
                         onChange={(e) => setVerificationCode(e.target.value)}
+                        required
                       />
                       <button
                         type="button"

@@ -55,7 +55,6 @@ const EMAIL_CODE_REGISTRATION_ENABLED =
   process.env.PLANA_EMAIL_CODE_REGISTRATION_ENABLED === '1';
 const EMAIL_HEADER_REGISTRATION_ENABLED =
   process.env.PLANA_EMAIL_HEADER_REGISTRATION_ENABLED !== '0';
-const MICROSOFT_REGISTRATION_ENABLED = false;
 const CONFIGURED_EMAIL_HEADER_MAX_AGE_SECONDS = Number(
   process.env.PLANA_EMAIL_HEADER_MAX_AGE_SECONDS || 48 * 60 * 60,
 );
@@ -451,7 +450,7 @@ function verifyPassword(password, user) {
 }
 
 function normalizeVerificationPurpose(purpose) {
-  return ['register', 'login'].includes(purpose) ? purpose : 'register';
+  return ['register', 'login', 'reset'].includes(purpose) ? purpose : 'register';
 }
 
 function randomVerificationCode() {
@@ -1069,7 +1068,6 @@ async function handleAuth(req, res, url) {
       methods: {
         emailCode: { enabled: EMAIL_CODE_REGISTRATION_ENABLED },
         emailHeader: { enabled: EMAIL_HEADER_REGISTRATION_ENABLED },
-        microsoft: { enabled: MICROSOFT_REGISTRATION_ENABLED },
       },
       natureResetUrl:
         'https://mts-spd.nature.com/apps/spd.plex?form_type=forgot_password&j_id=18',
@@ -1080,7 +1078,7 @@ async function handleAuth(req, res, url) {
 
   if (endpoint === 'send-verification-code') {
     if (!EMAIL_CODE_REGISTRATION_ENABLED) {
-      return authError(res, '邮箱验证码验证暂不可用，请选择邮箱信头验证。', 503);
+      return authError(res, '邮箱验证暂不可用，请选择邮箱信头验证。', 503);
     }
     const email = String(body.email || '').trim().toLowerCase();
     const purpose = normalizeVerificationPurpose(body.purpose);
@@ -1142,14 +1140,12 @@ async function handleAuth(req, res, url) {
       }
     } else if (verificationMethod === 'email-code') {
       if (!EMAIL_CODE_REGISTRATION_ENABLED) {
-        return authError(res, '邮箱验证码验证暂不可用，请选择邮箱信头验证。', 503);
+        return authError(res, '邮箱验证暂不可用，请选择邮箱信头验证。', 503);
       }
       if (!validEmail(email)) return authError(res, emailPolicyError());
       const codeResult = verifyEmailCode(email, 'register', verificationCode);
       if (!codeResult.ok) return authError(res, codeResult.error);
       verificationSource = codeResult.bypassed ? 'dev-email-bypass' : 'email-code';
-    } else if (verificationMethod === 'microsoft') {
-      return authError(res, 'Microsoft 验证暂不可用。', 503);
     } else {
       return authError(res, '不支持的注册验证方式。');
     }
@@ -1217,20 +1213,53 @@ async function handleAuth(req, res, url) {
   if (endpoint === 'reset-password') {
     const verificationMethod = String(body.verificationMethod || '').trim();
     const newPassword = String(body.newPassword || '');
-    if (verificationMethod !== 'email-header') {
-      return authError(
-        res,
-        verificationMethod === 'microsoft'
-          ? 'Microsoft 验证暂不可用。'
-          : '邮箱验证码验证暂不可用，请选择邮箱信头验证。',
-        503,
+    if (!validPassword(newPassword)) {
+      return authError(res, '新密码至少 8 位，并包含大写、小写和数字。');
+    }
+
+    if (verificationMethod === 'email-code') {
+      if (!EMAIL_CODE_REGISTRATION_ENABLED) {
+        return authError(res, '邮箱验证暂不可用，请选择邮箱信头验证。', 503);
+      }
+      const email = String(body.email || '').trim().toLowerCase();
+      const verificationCode = String(
+        body.verificationCode || body.code || '',
+      ).trim();
+      if (!validEmail(email)) return authError(res, emailPolicyError());
+      const codeResult = verifyEmailCode(email, 'reset', verificationCode);
+      if (!codeResult.ok) return authError(res, codeResult.error);
+      const user = getUserByEmail(email);
+      if (!user) return authError(res, '该邮箱尚未注册。', 404);
+      const passwordRecord = hashPassword(newPassword);
+      db.prepare(
+        `UPDATE users
+         SET password_hash = ?, password_salt = ?, password_iterations = ?,
+             token_version = token_version + 1, updated_at = ?
+         WHERE id = ?`,
+      ).run(
+        passwordRecord.hash,
+        passwordRecord.salt,
+        PASSWORD_ITERATIONS,
+        now(),
+        user.id,
       );
+      const updated = getUserById(user.id);
+      clearLoginFailures(email);
+      jsonResponse(res, {
+        ...sessionPayload(
+          updated,
+          codeResult.bypassed ? 'dev-email-bypass' : 'email-code-password-reset',
+        ),
+        passwordReset: true,
+      });
+      return;
+    }
+
+    if (verificationMethod !== 'email-header') {
+      return authError(res, '不支持的密码重置验证方式。');
     }
     if (!EMAIL_HEADER_REGISTRATION_ENABLED) {
       return authError(res, '邮箱信头验证暂不可用。', 503);
-    }
-    if (!validPassword(newPassword)) {
-      return authError(res, '新密码至少 8 位，并包含大写、小写和数字。');
     }
     if (!canVerifyEmailHeader(req)) {
       return authError(res, '信头验证尝试过于频繁，请稍后再试。', 429);

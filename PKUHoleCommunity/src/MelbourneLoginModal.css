@@ -232,6 +232,7 @@
 
 .mel-register-methods {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   margin: 2px 0 18px;
 }
@@ -245,14 +246,26 @@
   border-radius: var(--mel-surface-radius) !important;
   background: #fff !important;
   color: #172022 !important;
-  display: flex;
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  gap: 10px;
   text-align: left;
   cursor: pointer;
   transition:
     background 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.mel-register-method::before {
+  content: '';
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border: 2px solid #aebabb;
+  border-radius: 50%;
+  transition:
     border-color 180ms ease,
     box-shadow 180ms ease;
 }
@@ -275,32 +288,22 @@
   line-height: 1.35;
 }
 
-.mel-register-method em {
-  flex: 0 0 auto;
-  padding: 5px 9px;
-  border-radius: var(--mel-control-radius);
-  background: #edf6f5;
-  color: #145f63;
-  font-size: 11px;
-  font-style: normal;
-  font-weight: 800;
-}
-
 .mel-register-method.is-selected {
   border-color: #145f63 !important;
   background: #f4f9f8 !important;
   box-shadow: 0 0 0 3px rgba(20, 95, 99, 0.1);
 }
 
+.mel-register-method.is-selected::before {
+  border-color: #145f63;
+  background: #145f63;
+  box-shadow: inset 0 0 0 3px #fff;
+}
+
 .mel-register-method:disabled {
   cursor: not-allowed;
   opacity: 0.58;
   background: #f7f8f8 !important;
-}
-
-.mel-register-method:disabled em {
-  background: #ecefef;
-  color: #7d888c;
 }
 
 .mel-header-guide {
@@ -540,6 +543,9 @@ body.redesign-ui.root-dark-mode .mel-header-guide {
   .mel-login-close {
     top: 14px;
     right: 14px;
+  }
+  .mel-register-methods {
+    grid-template-columns: 1fr;
   }
   .mel-register-method {
     gap: 10px;

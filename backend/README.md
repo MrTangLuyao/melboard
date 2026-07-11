@@ -47,16 +47,16 @@ PLANA_EMAIL_VERIFICATION_OPTIONAL=1 PLANA_EMAIL_DEV_CODE=1 node server.js
 
 ## 注册验证方式
 
-注册页按顺序保留三种方式：邮箱验证码、邮箱信头和 Microsoft。当前默认只启用邮箱信头验证；另外两项在界面中显示“暂不可用”。
+注册页提供两种方式：默认的“邮箱验证（推荐）”和“邮箱信头验证（备用）”。
 
-重置密码页使用相同的三种方式和可用状态。信头验证成功后会更新密码、递增账号令牌版本并使其他设备上的旧 Token 失效；同一份信头不能重复用于重置密码。
+重置密码页使用相同的两种方式。验证码或信头验证成功后会更新密码、递增账号令牌版本并使其他设备上的旧 Token 失效；同一份信头不能重复用于重置密码。
 
 邮箱信头验证要求用户从 Nature 账号重置邮件中复制完整信头。后端会通过 DNS 获取 Nature/Springer Nature 的 DKIM 公钥，校验签名保护的 `From`、`To`、`Subject` 和 `Date` 字段，并从签名后的 `To` 字段提取注册邮箱。信头只在请求内存中存在，不写入数据库或日志；数据库仅记录不可逆邮箱标识和防重放指纹。默认只接受最近 48 小时内的邮件。
 
 - `PLANA_EMAIL_HEADER_REGISTRATION_ENABLED`：设为 `0` 可关闭信头注册，默认开启。
 - `PLANA_EMAIL_HEADER_MAX_AGE_SECONDS`：Nature 邮件允许的最大年龄，默认 172800 秒。
 - `PLANA_NATURE_DKIM_DOMAINS`：可信 Nature DKIM 签名域名列表。
-- `PLANA_EMAIL_CODE_REGISTRATION_ENABLED`：设为 `1` 才开放验证码注册；生产环境启用后必须同时配置邮件服务。
+- `PLANA_EMAIL_CODE_REGISTRATION_ENABLED`：设为 `1` 开放验证码注册与密码重置；生产环境必须同时配置邮件服务。
 
 ## 数据
 

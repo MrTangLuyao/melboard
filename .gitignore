@@ -10,6 +10,12 @@
 **/*.log
 **/*.sqlite
 **/*.sqlite-*
+**/*.key
+**/*.private
+**/*.pem
+**/credentials*.txt
+**/backup/
+**/backups/
 
 backend/data/*
 !backend/data/.gitkeep

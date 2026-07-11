@@ -118,6 +118,7 @@ function useAltVisible() {
 
 function Dialog({ title, children, onClose, wide = false, className = '' }) {
   const overlayRef = useRef(null);
+  const backdropPressedRef = useRef(false);
 
   useEffect(() => {
     const overlay = overlayRef.current;
@@ -151,7 +152,24 @@ function Dialog({ title, children, onClose, wide = false, className = '' }) {
   }, []);
 
   return (
-    <div ref={overlayRef} className="r-overlay" role="dialog" aria-modal="true">
+    <div
+      ref={overlayRef}
+      className="r-overlay"
+      role="dialog"
+      aria-modal="true"
+      onPointerDown={(event) => {
+        backdropPressedRef.current = event.target === event.currentTarget;
+      }}
+      onPointerUp={(event) => {
+        const shouldClose =
+          backdropPressedRef.current && event.target === event.currentTarget;
+        backdropPressedRef.current = false;
+        if (shouldClose) onClose();
+      }}
+      onPointerCancel={() => {
+        backdropPressedRef.current = false;
+      }}
+    >
       <section className={`r-dialog${wide ? ' r-dialog-wide' : ''}${className ? ` ${className}` : ''}`}>
         <div className="r-dialog-head">
           <h2>{title}</h2>

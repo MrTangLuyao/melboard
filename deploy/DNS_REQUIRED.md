@@ -1,37 +1,34 @@
 # Melboard DNS 与邮件外部设置
 
-以下记录对应生产服务器 `207.211.149.141`。Cloudflare 记录应先使用“仅 DNS”，待 HTTPS 与邮件验收完成后再决定是否代理网页域名；邮件主机记录不能通过普通 HTTP 代理代替 SMTP。
+本文件是部署模板，不记录当前生产服务器 IP、真实 DKIM 公钥或服务商账号信息。请将示例值替换为自己的配置，并把生成后的私钥留在服务器上。
 
-## A 记录
-
-| 名称 | 类型 | 内容 |
-| --- | --- | --- |
-| `@` | A | `207.211.149.141` |
-| `www` | A | `207.211.149.141` |
-| `api` | A | `207.211.149.141` |
-| `mail` | A | `207.211.149.141` |
-
-四条 A 记录已于 2026-07-10 验证指向 `207.211.149.141`，主站与服务域名的 HTTPS 证书均已签发。
-
-## 邮件 TXT 记录
+## Web 记录
 
 | 名称 | 类型 | 内容 |
 | --- | --- | --- |
-| `@` | TXT | `v=spf1 ip4:207.211.149.141 -all` |
-| `mail._domainkey` | TXT | 见下方 DKIM 值 |
-| `_dmarc` | TXT | `v=DMARC1; p=none; adkim=s; aspf=s; pct=100` |
+| `@` | A/AAAA | `<WEB_SERVER_IP>` |
+| `www` | CNAME | `@` |
+| `api` | A/AAAA | `<API_SERVER_IP>` |
 
-DKIM TXT 内容必须作为同一条记录保存：
+Web 记录可以使用受支持的 CDN 代理，但 API 的 CORS、真实客户端 IP 和上传大小必须随代理配置一起验收。
 
-```text
-v=DKIM1; h=sha256; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqqHYzxkp87TGOMP+sHBBd5IFI34Q8XzfemirQES2g8NsQgM5ParoE3UxKtAYsgJJrQRieuclc/ZDxA2tnfbnZje0C/dRsLXsWuuygi09ILUtTiJF7eSXOyIrkQFsvNkVqCZyj2eEeatle7Te1RbjjMlSPsZg6bLdvYn4OiBT11xfbyGqsDpjF0CKwqcfkaDYqdkQqTyQWcxjDq+ywif/Nd0ytawOZ5095wQ/d1ZVPOYdX5xhKWU0TthzbrJyShHp8n194PifiXs9InbUcCT3hYtWJBFYpW4fo+2b4ONUc1vJEU7Zh+C/2ipioBhhlOfyUn3jdmS1VmV5AJS4VZtFDwIDAQAB
-```
+## 邮件记录
 
-## Oracle Cloud 设置
+| 名称 | 类型 | 内容 |
+| --- | --- | --- |
+| `mail` | A/AAAA | `<MAIL_SERVER_IP>`，必须仅 DNS |
+| `@` | MX | `10 mail.melboard.org` |
+| `mail` | TXT | `v=spf1 a -all`，或按实际发件范围生成 |
+| `mail._domainkey.mail` | TXT | 由邮件服务器生成的 DKIM 公钥 |
+| `_dmarc.mail` | TXT | 初次观察可使用 `v=DMARC1; p=none; rua=mailto:<REPORT_ADDRESS>` |
 
-1. 为 `207.211.149.141` 设置反向 DNS（PTR）：`mail.melboard.org`。
-2. 提交服务限制申请，解除该实例所在租户的出站 TCP 25 限制。
+具体记录名称取决于发件域和 DKIM selector。发布前以邮件服务器脚本输出为准，不要机械复制示例。
 
-Oracle 完成解封前，Postfix 会接收应用邮件但无法连接外部收件服务器。不要在此之前正式开放邮箱注册。
+## DNS 之外仍要完成的事
 
-当前仅提供验证码外发，不接收邮件，因此不需要 MX、Dovecot 或公网开放入站 25 端口。
+1. 在 VPS 服务商控制台设置 PTR：`<MAIL_SERVER_IP> -> mail.melboard.org`。PTR 不能在 Cloudflare 中创建。
+2. 确认服务商允许出站 TCP 25；587/465 是客户端向本服务器提交邮件，不能代替服务器之间的 25 端口投递。
+3. 验证 A/PTR 正反向一致、SPF/DKIM/DMARC 通过，再逐步发送真实低频邮件建立 IP 声誉。
+4. SMTP 返回 `250` 只说明对方服务器接收，不能保证进入收件箱；还要检查退信、垃圾箱和投诉率。
+
+独立邮箱服务器的可复现配置位于 `melboard_mail_plana` 项目。

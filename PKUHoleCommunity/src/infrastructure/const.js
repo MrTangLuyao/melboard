@@ -33,8 +33,14 @@ export function normalizePlanaRoot(value) {
   return url.toString().replace(/\/?$/, '/');
 }
 
+const pageIsLocal =
+  typeof window !== 'undefined' &&
+  /^(localhost|127\.0\.0\.1|::1)$/i.test(window.location.hostname);
+const runtimeDefaultRoot = pageIsLocal
+  ? 'http://localhost:8000/'
+  : 'https://api.melboard.org/';
 const configuredRoot = normalizePlanaRoot(
-  import.meta.env.VITE_PLANA_ROOT || 'http://localhost:8000/',
+  import.meta.env.VITE_PLANA_ROOT || runtimeDefaultRoot,
 );
 
 function storedApiRoot() {
@@ -43,9 +49,6 @@ function storedApiRoot() {
       browserStorage()?.getItem(API_ROOT_STORAGE_KEY) || '',
     );
     if (!normalized || typeof window === 'undefined') return normalized;
-    const pageIsLocal = /^(localhost|127\.0\.0\.1|::1)$/i.test(
-      window.location.hostname,
-    );
     const storedHost = new URL(normalized).hostname;
     const storedIsLocal = /^(localhost|127\.0\.0\.1|::1)$/i.test(storedHost);
     if (!pageIsLocal && storedIsLocal) {

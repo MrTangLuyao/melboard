@@ -9,6 +9,7 @@ const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
 const { URL } = require('node:url');
 const { SESv2Client, SendEmailCommand } = require('@aws-sdk/client-sesv2');
+const nodemailer = require('nodemailer');
 
 const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 const HOST = process.env.HOST || '127.0.0.1';
@@ -20,6 +21,11 @@ const PROVIDER = String(process.env.PLANA_MAIL_PROVIDER || (IS_PRODUCTION ? 'ses
   .toLowerCase();
 const AWS_REGION = process.env.AWS_REGION || 'ap-southeast-2';
 const SENDMAIL_PATH = process.env.PLANA_MAIL_SENDMAIL_PATH || '/usr/sbin/sendmail';
+const SMTP_HOST = String(process.env.PLANA_MAIL_SMTP_HOST || '').trim();
+const SMTP_PORT = Number(process.env.PLANA_MAIL_SMTP_PORT || 587);
+const SMTP_SECURE = String(process.env.PLANA_MAIL_SMTP_SECURE || '0') === '1';
+const SMTP_USER = String(process.env.PLANA_MAIL_SMTP_USER || '').trim();
+const SMTP_PASSWORD = String(process.env.PLANA_MAIL_SMTP_PASSWORD || '');
 const INTERNAL_SECRET = String(process.env.PLANA_MAIL_INTERNAL_SECRET || '').trim();
 const ADMIN_PASSWORD = String(process.env.PLANA_MAIL_ADMIN_PASSWORD || '').trim();
 const SESSION_SECRET = String(process.env.PLANA_MAIL_SESSION_SECRET || '').trim();
@@ -47,8 +53,11 @@ requireProductionSecret('PLANA_MAIL_INTERNAL_SECRET', INTERNAL_SECRET);
 requireProductionSecret('PLANA_MAIL_ADMIN_PASSWORD', ADMIN_PASSWORD, 12);
 requireProductionSecret('PLANA_MAIL_SESSION_SECRET', SESSION_SECRET);
 requireProductionSecret('PLANA_MAIL_RECIPIENT_HASH_SECRET', RECIPIENT_HASH_SECRET);
-if (IS_PRODUCTION && !['ses', 'sendmail'].includes(PROVIDER)) {
-  throw new Error('生产环境只允许使用 PLANA_MAIL_PROVIDER=ses 或 sendmail。');
+if (IS_PRODUCTION && !['ses', 'sendmail', 'smtp'].includes(PROVIDER)) {
+  throw new Error('生产环境只允许使用 PLANA_MAIL_PROVIDER=ses、sendmail 或 smtp。');
+}
+if (PROVIDER === 'smtp' && (!SMTP_HOST || !SMTP_USER || !SMTP_PASSWORD)) {
+  throw new Error('SMTP 邮件提供方必须设置主机、用户名和密码。');
 }
 
 const runtimeInternalSecret = INTERNAL_SECRET || crypto.randomBytes(32).toString('hex');
@@ -56,6 +65,16 @@ const runtimeAdminPassword = ADMIN_PASSWORD || crypto.randomBytes(9).toString('b
 const runtimeSessionSecret = SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 const runtimeRecipientHashSecret =
   RECIPIENT_HASH_SECRET || crypto.randomBytes(32).toString('hex');
+const smtp = PROVIDER === 'smtp'
+  ? nodemailer.createTransport({
+      host: SMTP_HOST,
+      port: SMTP_PORT,
+      secure: SMTP_SECURE,
+      requireTLS: !SMTP_SECURE,
+      auth: { user: SMTP_USER, pass: SMTP_PASSWORD },
+      tls: { minVersion: 'TLSv1.2', servername: SMTP_HOST },
+    })
+  : null;
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
 const db = new DatabaseSync(DB_PATH);
@@ -185,11 +204,19 @@ function senderIdentity() {
 }
 
 function template(purpose, code) {
-  const title = purpose === 'login' ? '登录验证码' : purpose === 'test' ? '邮件服务测试' : '注册验证码';
+  const title = purpose === 'login'
+    ? '登录验证码'
+    : purpose === 'reset'
+      ? '重置密码验证码'
+      : purpose === 'test'
+        ? '邮件服务测试'
+        : '注册验证码';
   const subject = `墨大树洞${title}`;
   const intro = purpose === 'test'
     ? '这是一封邮件服务测试邮件。'
-    : `你正在${purpose === 'login' ? '登录' : '注册'}墨大树洞。`;
+    : purpose === 'reset'
+      ? '你正在重置墨大树洞账户密码。'
+      : `你正在${purpose === 'login' ? '登录' : '注册'}墨大树洞。`;
   const textBody = `${intro}\n\n验证码：${code}\n\n验证码 10 分钟内有效。请勿转发或告知他人。\n如果不是你本人操作，请忽略本邮件。`;
   const htmlBody = `<!doctype html><html lang="zh-CN"><body style="margin:0;padding:32px;background:#f3f5f4;color:#172022;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif"><main style="max-width:520px;margin:0 auto;background:#fff;border-radius:24px;padding:32px"><h1 style="margin:0 0 12px;font-size:24px">${title}</h1><p style="margin:0 0 24px;color:#5f6b70">${intro}</p><div style="font-size:36px;font-weight:800;letter-spacing:8px;color:#145f63">${code}</div><p style="margin:24px 0 0;color:#5f6b70;line-height:1.7">验证码 10 分钟内有效。请勿转发或告知他人。<br>如果不是你本人操作，请忽略本邮件。</p></main></body></html>`;
   return { subject, textBody, htmlBody };
@@ -286,6 +313,16 @@ async function sendVerification({ email, purpose, code }) {
   }
   if (PROVIDER === 'sendmail') {
     return sendWithSendmail(sender, email, content);
+  }
+  if (PROVIDER === 'smtp') {
+    const result = await smtp.sendMail({
+      from: sender.formatted,
+      to: email,
+      subject: content.subject,
+      text: content.textBody,
+      html: content.htmlBody,
+    });
+    return { messageId: result.messageId || null };
   }
   if (PROVIDER !== 'ses') throw new Error(`不支持的邮件提供方：${PROVIDER}`);
   const result = await ses.send(
@@ -413,7 +450,9 @@ async function internalSend(req, res) {
   }
   const body = await readJson(req);
   const email = String(body.email || '').trim().toLowerCase();
-  const purpose = ['register', 'login'].includes(body.purpose) ? body.purpose : 'register';
+  const purpose = ['register', 'login', 'reset'].includes(body.purpose)
+    ? body.purpose
+    : 'register';
   const code = String(body.code || '').trim();
   if (!validRecipient(email)) return json(res, { error: '收件地址不在允许范围内' }, 400);
   if (!/^\d{6}$/.test(code)) return json(res, { error: '验证码格式不正确' }, 400);

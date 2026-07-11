@@ -1,8 +1,7 @@
 [Unit]
 Description=Melboard mail service
-After=network-online.target postfix.service opendkim.service
+After=network-online.target
 Wants=network-online.target
-Requires=postfix.service opendkim.service
 
 [Service]
 Type=simple
@@ -21,7 +20,7 @@ ProtectHome=true
 ProtectKernelModules=true
 ProtectKernelTunables=true
 ProtectSystem=strict
-ReadWritePaths=/var/lib/melboard/mail /var/spool/postfix/maildrop /var/spool/postfix/public
+ReadWritePaths=/var/lib/melboard/mail
 
 [Install]
 WantedBy=multi-user.target

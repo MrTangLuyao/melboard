@@ -44,7 +44,7 @@ export class Sidebar extends PureComponent {
       >
         <div
           className="sidebar-shadow"
-          onClick={this.do_back_bound}
+          onClick={this.do_close_bound}
           onTouchEnd={(e) => {
             e.preventDefault();
             e.target.click();
