@@ -10,6 +10,10 @@
 **/*.log
 **/*.sqlite
 **/*.sqlite-*
+**/*.dump
+**/*.pgdump
+**/*.bak
+**/*.tar.gz
 **/*.key
 **/*.private
 **/*.pem

@@ -5,6 +5,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
+const sharp = require('sharp');
 const { URL } = require('node:url');
 const { DatabaseSync } = require('node:sqlite');
 const {
@@ -91,7 +92,9 @@ const PASSWORD_KEYLEN = 32;
 const PASSWORD_DIGEST = 'sha256';
 const PAGE_SIZE = 20;
 const MAX_BODY_BYTES = 10 * 1024 * 1024;
-const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+const MAX_IMAGE_INPUT_BYTES = 12 * 1024 * 1024;
+const MAX_IMAGE_OUTPUT_BYTES = 450 * 1024;
+const SYSTEM_MESSAGE_LIMIT = 50;
 
 function normalizeEmail(email) {
   return String(email || '').trim().toLowerCase();
@@ -264,6 +267,18 @@ ensureColumn('reports', 'handled_by_user_id', 'INTEGER REFERENCES users(id)');
 ensureColumn('reports', 'handled_at', 'INTEGER');
 ensureColumn('reports', 'resolution_note', 'TEXT');
 ensureColumn('system_messages', 'post_id', 'INTEGER');
+
+db.exec(`
+DELETE FROM system_messages
+WHERE id IN (
+  SELECT id FROM (
+    SELECT id,
+           ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY id DESC) AS message_rank
+    FROM system_messages
+  ) ranked
+  WHERE message_rank > 50
+);
+`);
 
 function migrateEmailIdentifiers() {
   const usersWithPlainEmail = db
@@ -704,6 +719,14 @@ function addSystemMessage(userId, title, content, options = {}) {
   db.prepare(
     'INSERT INTO system_messages(user_id, title, content, post_id, created_at) VALUES (?, ?, ?, ?, ?)',
   ).run(userId, title, content, options.postId || null, now());
+  db.prepare(
+    `DELETE FROM system_messages
+     WHERE id IN (
+       SELECT id FROM system_messages
+       WHERE user_id IS ?
+       ORDER BY id DESC LIMIT -1 OFFSET ?
+     )`,
+  ).run(userId || null, SYSTEM_MESSAGE_LIMIT);
 }
 
 function addAdminEvent(type, actorUserId, targetUserId, title, details = '') {
@@ -1036,13 +1059,25 @@ function canInteract(res, user) {
   return true;
 }
 
-function saveImage(base64) {
-  const clean = String(base64 || '').replace(/^data:image\/\w+;base64,/, '');
+async function saveImage(base64) {
+  const clean = String(base64 || '').replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, '');
   const buffer = Buffer.from(clean, 'base64');
   if (!buffer.length) throw new Error('图片无效');
-  if (buffer.length > MAX_IMAGE_BYTES) throw new Error('图片过大');
-  const filename = `${Date.now()}-${crypto.randomBytes(8).toString('hex')}.jpg`;
-  fs.writeFileSync(path.join(IMAGE_DIR, filename), buffer);
+  if (buffer.length > MAX_IMAGE_INPUT_BYTES) throw new Error('图片原文件过大');
+  const encode = (dimension, quality) => sharp(buffer, {
+    failOn: 'error',
+    limitInputPixels: 40000000,
+  })
+    .rotate()
+    .resize({ width: dimension, height: dimension, fit: 'inside', withoutEnlargement: true })
+    .webp({ quality, effort: 5, smartSubsample: true })
+    .toBuffer();
+  let output = await encode(1280, 52);
+  if (output.length > MAX_IMAGE_OUTPUT_BYTES) output = await encode(1080, 42);
+  if (output.length > MAX_IMAGE_OUTPUT_BYTES) output = await encode(900, 34);
+  if (output.length > MAX_IMAGE_OUTPUT_BYTES) throw new Error('图片压缩后仍然过大');
+  const filename = `${Date.now()}-${crypto.randomBytes(8).toString('hex')}.webp`;
+  await fs.promises.writeFile(path.join(IMAGE_DIR, filename), output, { flag: 'wx', mode: 0o600 });
   return filename;
 }
 
@@ -1802,7 +1837,7 @@ async function handleHoleApi(req, res, url) {
     const type = body.type === 'image' && body.data ? 'image' : 'text';
     let mediaPath = null;
     try {
-      if (type === 'image') mediaPath = saveImage(body.data);
+      if (type === 'image') mediaPath = await saveImage(body.data);
     } catch (error) {
       return holeError(res, error.message);
     }
@@ -2913,7 +2948,7 @@ function serveImage(req, res, url) {
   }
   const stream = fs.createReadStream(filePath);
   res.writeHead(200, {
-    'Content-Type': 'image/jpeg',
+    'Content-Type': filename.endsWith('.webp') ? 'image/webp' : 'image/jpeg',
     'Cache-Control': 'public, max-age=31536000, immutable',
     ...corsHeaders(),
   });

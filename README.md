@@ -10,7 +10,7 @@
 - 邮箱验证码注册、备用邮箱信头验证、密码登录、Token 登录及登录失败限流
 - 发帖、回复、Markdown、标签、搜索、关注、投票和系统消息
 - 举报处理、限时或永久封禁、公告管理和后台事件记录
-- SQLite 持久化、图片上传及普通用户发帖频率限制
+- PostgreSQL 持久化、服务端图片强压缩及普通用户发帖频率限制
 - 桌面端与移动端响应式界面、深浅色主题和 Material 涟漪反馈
 
 ## 目录
@@ -18,22 +18,23 @@
 | 目录 | 用途 |
 | --- | --- |
 | `PKUHoleCommunity/` | React/Vite 前端，包含新版与经典版 |
-| `backend/` | Node.js + SQLite 后端 |
+| `backend/` | Fastify + TypeScript + PostgreSQL 后端 |
 | `mail/` | 独立验证码邮件服务与发件设置管理页 |
 | `login/` | 可选的旧式独立登录页，仅作兼容用途 |
 | `mock-backend/` | 早期模拟服务，仅供开发参考 |
 
 ## 本地运行
 
-需要 Node.js 26 或更高版本，并安装 pnpm。
+需要 Node.js 24 LTS（当前锁定 `24.18.0`）并安装 pnpm。
 
-先启动后端。默认使用邮箱验证码注册，需同时配置并启动 `mail/` 邮件桥接服务：
+先准备 PostgreSQL，参考 [`backend/POSTGRES_MIGRATION.md`](backend/POSTGRES_MIGRATION.md) 建库并应用 Schema。默认使用邮箱验证码注册，需同时配置并启动 `mail/` 邮件桥接服务：
 
 ```bash
 cd backend
-PLANA_JWT_SECRET="$(openssl rand -hex 32)" \
-PLANA_EMAIL_LOOKUP_SECRET="$(openssl rand -hex 32)" \
-node server.js
+npm ci
+DATABASE_URL=postgresql://melboard:<password>@127.0.0.1:5432/melboard npm run db:schema
+npm run build:pg
+DATABASE_URL=postgresql://melboard:<password>@127.0.0.1:5432/melboard npm run start:pg
 ```
 
 再启动前端：
@@ -62,25 +63,25 @@ pnpm dev
 2. 设置 `PLANA_ADMIN_EMAILS`；未设置时不会自动产生管理员。
 3. 默认开放邮箱验证码注册，Nature 邮箱信头作为备用方式；生产环境必须配置 `mail/` 服务与可靠的 SMTP 投递，且不要使用开发验证码开关。
 4. 使用 HTTPS 和反向代理，并限制数据库、上传目录及管理接口的服务器访问权限。
-5. 定期备份 SQLite 与上传文件，并先完成恢复演练。
+5. 定期用 `pg_dump --format=custom` 备份 PostgreSQL，并同时备份上传文件和密钥；先完成恢复演练。
 6. 阅读 [`SECURITY.md`](SECURITY.md)、[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) 和 [`deploy_tute.md`](deploy_tute.md)。
 
 这次从原型走到线上时遇到的真实问题、错误判断和排障方法记录在 [`experience.md`](experience.md)。准备部署或接手维护前建议先读一遍。
 
 ## 服务器管理员命令
 
-管理员维护使用服务器终端中的 `backend/admin-cli.js`，不会提供 HTTP 接口，也不会出现在任何前端页面。生产服务器使用 Node.js 26 执行：
+管理员维护使用服务器终端中的 `backend/admin-cli.js`，不会提供 HTTP 接口，也不会出现在任何前端页面。生产服务器使用 Node.js 24 LTS 执行：
 
 ```bash
-cd /opt/melboard/backend
+cd /opt/melboard/backend-pg
 ```
 
 授予、撤销和查询管理员权限：
 
 ```bash
-sudo /opt/node26/bin/node admin-cli.js grant-admin user@student.unimelb.edu.au
-sudo /opt/node26/bin/node admin-cli.js revoke-admin user@student.unimelb.edu.au
-sudo /opt/node26/bin/node admin-cli.js status user@student.unimelb.edu.au
+sudo /opt/node24/bin/node admin-cli.js grant-admin user@student.unimelb.edu.au
+sudo /opt/node24/bin/node admin-cli.js revoke-admin user@student.unimelb.edu.au
+sudo /opt/node24/bin/node admin-cli.js status user@student.unimelb.edu.au
 ```
 
 权限发生变化后，该账号现有登录状态会失效，需要重新登录。命令只使用邮箱计算不可逆索引，不会把明文邮箱写入数据库。
@@ -88,13 +89,13 @@ sudo /opt/node26/bin/node admin-cli.js status user@student.unimelb.edu.au
 限时封禁、永久封禁和解封：
 
 ```bash
-sudo /opt/node26/bin/node admin-cli.js ban user@student.unimelb.edu.au \
+sudo /opt/node24/bin/node admin-cli.js ban user@student.unimelb.edu.au \
   --days 7 --reason "封禁原因"
 
-sudo /opt/node26/bin/node admin-cli.js ban user@student.unimelb.edu.au \
+sudo /opt/node24/bin/node admin-cli.js ban user@student.unimelb.edu.au \
   --days 0 --reason "永久封禁原因"
 
-sudo /opt/node26/bin/node admin-cli.js unban user@student.unimelb.edu.au
+sudo /opt/node24/bin/node admin-cli.js unban user@student.unimelb.edu.au
 ```
 
 `--days 0` 表示永久封禁。管理员账号不能直接封禁，必须先撤销其管理员权限。
@@ -102,13 +103,13 @@ sudo /opt/node26/bin/node admin-cli.js unban user@student.unimelb.edu.au
 生成完整备份：
 
 ```bash
-sudo /opt/node26/bin/node admin-cli.js backup
+sudo /opt/node24/bin/node admin-cli.js backup
 ```
 
-默认归档到 `/var/backups/melboard/`，包含主数据库的一致性快照、上传文件、邮件服务数据库、生产环境配置和 DKIM 私钥。归档权限为 `0600`，并归运行 `sudo` 的管理员账号所有。也可以指定目录：
+默认归档到 `/var/backups/melboard/`，包含 PostgreSQL 自包含备份、上传文件、邮件服务数据库、生产环境配置和 DKIM 私钥。归档权限为 `0600`，并归运行 `sudo` 的管理员账号所有。也可以指定目录：
 
 ```bash
-sudo /opt/node26/bin/node admin-cli.js backup --output /安全的备份目录
+sudo /opt/node24/bin/node admin-cli.js backup --output /安全的备份目录
 ```
 
 在自己的电脑上下载归档：

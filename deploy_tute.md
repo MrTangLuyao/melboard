@@ -9,7 +9,7 @@
 | 组件 | 位置 | 建议监听 |
 | --- | --- | --- |
 | 前端 | `PKUHoleCommunity/` 构建产物 | 由 Caddy/Nginx 提供静态文件 |
-| 主后端 | `backend/server.js` | `127.0.0.1:8000` |
+| 主后端 | `backend/src/` 构建产物 | `127.0.0.1:8000` |
 | 邮件服务 | `mail/server.js` | `127.0.0.1:8010` |
 
 `login/` 是兼容页面，`mock-backend/` 是开发参考，均不应暴露到生产环境。
@@ -43,7 +43,7 @@ openssl rand -base64 32 # PLANA_MAIL_ADMIN_PASSWORD
 ```bash
 sudo useradd --system --home /opt/melboard --shell /usr/sbin/nologin melboard
 sudo install -d -o melboard -g melboard /opt/melboard
-sudo install -d -o melboard -g melboard /var/lib/melboard/backend
+sudo install -d -o melboard -g melboard /var/lib/melboard/backend-pg/uploads/images
 sudo install -d -o melboard -g melboard /var/lib/melboard/mail
 sudo install -d -o root -g melboard -m 0750 /etc/melboard
 ```
@@ -108,7 +108,7 @@ PLANA_EMAIL_DEV_CODE=0
 
 ## 5. 安装与构建
 
-服务器安装 Node.js 26 和 pnpm 11。将仓库检出到 `/opt/melboard`，然后执行：
+服务器安装 Node.js 24 LTS 和 pnpm 11。将仓库检出到 `/opt/melboard`，然后执行：
 
 ```bash
 cd /opt/melboard/mail
@@ -127,7 +127,7 @@ VITE_PLANA_ROOT=https://api.melboard.org/ pnpm build
 
 前端同时有运行环境兜底：页面位于 `localhost`、`127.0.0.1` 或 `::1` 时使用本地 API，其他域名使用生产 API。生产页面还会丢弃浏览器中遗留的 localhost 开发者覆盖值。这层保护用于避免误构建导致全站 `Failed to fetch`，不能代替部署时的明确配置和上线验收。
 
-构建后只让反向代理读取 `PKUHoleCommunity/build/`。不要部署源码中的 `.env`、SQLite、测试数据或 `node_modules` 到 Web 根目录。
+构建后只让反向代理读取 `PKUHoleCommunity/build/`。不要部署源码中的 `.env`、数据库备份、测试数据或 `node_modules` 到 Web 根目录。
 
 ## 6. systemd
 
@@ -162,24 +162,25 @@ WantedBy=multi-user.target
 
 ```ini
 [Unit]
-Description=Melboard backend
-After=network-online.target
+Description=Melboard PostgreSQL backend
+After=network-online.target postgresql.service
 Wants=network-online.target
+Requires=postgresql.service
 
 [Service]
 Type=simple
 User=melboard
 Group=melboard
-WorkingDirectory=/opt/melboard/backend
+WorkingDirectory=/opt/melboard/backend-pg
 EnvironmentFile=/etc/melboard/backend.env
-ExecStart=/usr/bin/node server.js
+ExecStart=/opt/node24/bin/node dist/server.js
 Restart=on-failure
 RestartSec=3
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/var/lib/melboard/backend
+ReadWritePaths=/var/lib/melboard/backend-pg
 
 [Install]
 WantedBy=multi-user.target
@@ -215,6 +216,6 @@ sudo systemctl enable --now melboard-mail melboard-backend
 
 ## 9. 备份与更新
 
-备份 `/var/lib/melboard/backend`、`/var/lib/melboard/mail` 与加密后的 `/etc/melboard`。备份必须包含 `PLANA_EMAIL_LOOKUP_SECRET`，并定期做恢复演练。
+使用 `pg_dump --format=custom` 备份 PostgreSQL，同时备份 `/var/lib/melboard/backend-pg/uploads`、`/var/lib/melboard/mail` 与加密后的 `/etc/melboard`。备份必须包含 `PLANA_EMAIL_LOOKUP_SECRET` 和 PostgreSQL 凭据，并定期做恢复演练。
 
-更新前停止写入、备份数据，在副本上验证数据库迁移，再替换程序并重启。不要把生产数据库拷回公开仓库。出现问题时同步回滚程序、SQLite 和上传文件到同一时间点。
+更新前停止写入、备份数据，在副本上验证 Schema 与 API，再替换程序并重启。不要把生产数据库拷回公开仓库。出现问题时同步回滚程序、PostgreSQL dump 和上传文件到同一时间点。

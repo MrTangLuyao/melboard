@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
+const { Client } = require('pg');
 
 const DEFAULT_ENV_FILE = '/etc/melboard/backend.env';
 const DEFAULT_MAIL_ENV_FILE = '/etc/melboard/mail.env';
@@ -53,7 +54,9 @@ function backendPaths(env) {
   return {
     dataDir,
     databasePath: env.PLANA_DB_PATH || path.join(dataDir, 'plana.sqlite'),
-    uploadsPath: path.join(dataDir, 'uploads'),
+    uploadsPath: env.PLANA_IMAGE_DIR
+      ? path.dirname(env.PLANA_IMAGE_DIR)
+      : path.join(dataDir, 'uploads'),
   };
 }
 
@@ -136,6 +139,61 @@ function unbanUser(db, email, env) {
   return userSummary(requireUser(db, email, env));
 }
 
+async function findUserPg(client, email, env) {
+  const result = await client.query(
+    `SELECT id, admin, token_version, banned_at, banned_until, banned_reason
+     FROM users WHERE email = $1`,
+    [emailHash(email, env.PLANA_EMAIL_LOOKUP_SECRET)],
+  );
+  return result.rows[0];
+}
+
+async function requireUserPg(client, email, env) {
+  const user = await findUserPg(client, email, env);
+  if (!user) throw new Error('没有找到该账号。');
+  return user;
+}
+
+async function changeAdminPg(client, email, env, enabled) {
+  const user = await requireUserPg(client, email, env);
+  if (Boolean(user.admin) !== enabled) {
+    await client.query(
+      `UPDATE users SET admin=$1, token_version=token_version+1, updated_at=$2 WHERE id=$3`,
+      [enabled, Math.floor(Date.now() / 1000), user.id],
+    );
+  }
+  return userSummary(await requireUserPg(client, email, env));
+}
+
+async function banUserPg(client, email, env, args) {
+  const user = await requireUserPg(client, email, env);
+  if (user.admin) throw new Error('不能通过命令封禁管理员，请先撤销管理员权限。');
+  const days = Number(option(args, '--days', '0'));
+  if (!Number.isFinite(days) || days < 0 || days > 36500) {
+    throw new Error('--days 必须是 0 到 36500 之间的数字，0 表示永久。');
+  }
+  const reason = option(args, '--reason', '').trim();
+  if (!reason) throw new Error('封禁时必须提供 --reason。');
+  const timestamp = Math.floor(Date.now() / 1000);
+  const until = days === 0 ? null : timestamp + Math.round(days * 86400);
+  await client.query(
+    `UPDATE users SET banned_at=$1,banned_until=$2,banned_reason=$3,
+      banned_by_user_id=NULL,updated_at=$1 WHERE id=$4`,
+    [timestamp, until, reason.slice(0, 1000), user.id],
+  );
+  return userSummary(await requireUserPg(client, email, env));
+}
+
+async function unbanUserPg(client, email, env) {
+  const user = await requireUserPg(client, email, env);
+  await client.query(
+    `UPDATE users SET banned_at=NULL,banned_until=NULL,banned_reason=NULL,
+      banned_by_user_id=NULL,updated_at=$1 WHERE id=$2`,
+    [Math.floor(Date.now() / 1000), user.id],
+  );
+  return userSummary(await requireUserPg(client, email, env));
+}
+
 function sqliteSnapshot(sourcePath, destinationPath) {
   const db = new DatabaseSync(sourcePath);
   try {
@@ -176,8 +234,19 @@ function createBackup(args, backendEnvPath, backendEnv) {
   try {
     const backend = backendPaths(backendEnv);
     fs.mkdirSync(path.join(stage, 'backend'), { recursive: true, mode: 0o700 });
-    sqliteSnapshot(backend.databasePath, path.join(stage, 'backend', 'plana.sqlite'));
-    included.push('backend/plana.sqlite');
+    if (backendEnv.DATABASE_URL) {
+      const dumpPath = path.join(stage, 'backend', 'melboard-postgresql.dump');
+      execFileSync(
+        'pg_dump',
+        ['--format=custom', '--no-owner', '--no-acl', '--file', dumpPath, backendEnv.DATABASE_URL],
+        { stdio: 'pipe' },
+      );
+      fs.chmodSync(dumpPath, 0o600);
+      included.push('backend/melboard-postgresql.dump');
+    } else {
+      sqliteSnapshot(backend.databasePath, path.join(stage, 'backend', 'plana.sqlite'));
+      included.push('backend/plana.sqlite');
+    }
     if (fs.existsSync(backend.uploadsPath)) {
       fs.cpSync(backend.uploadsPath, path.join(stage, 'backend', 'uploads'), {
         recursive: true,
@@ -248,7 +317,7 @@ function usage() {
 通用选项：--env /etc/melboard/backend.env`);
 }
 
-function main(argv = process.argv.slice(2)) {
+async function main(argv = process.argv.slice(2)) {
   const command = argv[0];
   if (!command || ['help', '--help', '-h'].includes(command)) {
     usage();
@@ -263,6 +332,23 @@ function main(argv = process.argv.slice(2)) {
 
   const email = argv[1];
   if (!email) throw new Error('缺少邮箱参数。');
+  if (env.DATABASE_URL) {
+    const client = new Client({ connectionString: env.DATABASE_URL });
+    await client.connect();
+    try {
+      let result;
+      if (command === 'grant-admin') result = await changeAdminPg(client, email, env, true);
+      else if (command === 'revoke-admin') result = await changeAdminPg(client, email, env, false);
+      else if (command === 'status') result = userSummary(await requireUserPg(client, email, env));
+      else if (command === 'ban') result = await banUserPg(client, email, env, argv);
+      else if (command === 'unban') result = await unbanUserPg(client, email, env);
+      else throw new Error(`未知命令：${command}`);
+      console.log(JSON.stringify(result, null, 2));
+      return 0;
+    } finally {
+      await client.end();
+    }
+  }
   const db = openBackend(env);
   try {
     let result;
@@ -280,12 +366,12 @@ function main(argv = process.argv.slice(2)) {
 }
 
 if (require.main === module) {
-  try {
-    process.exitCode = main();
-  } catch (error) {
+  main().then((code) => {
+    process.exitCode = code;
+  }).catch((error) => {
     console.error(`错误：${error.message || error}`);
     process.exitCode = 1;
-  }
+  });
 }
 
 module.exports = {

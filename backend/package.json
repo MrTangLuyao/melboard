@@ -4,10 +4,31 @@
   "private": true,
   "scripts": {
     "admin": "node admin-cli.js",
-    "start": "node server.js",
-    "test": "node --test"
+    "start": "node dist/server.js",
+    "start:legacy": "node server.js",
+    "dev:pg": "tsx watch src/server.ts",
+    "build:pg": "tsc -p tsconfig.json && node -e \"const f=require('node:fs');f.cpSync('src/db/schema.sql','dist/db/schema.sql',{force:true});f.cpSync('src/package.json','dist/package.json',{force:true});f.cpSync('email-header-verification.js','dist/email-header-verification.cjs',{force:true})\"",
+    "start:pg": "node dist/server.js",
+    "db:schema": "tsx src/scripts/apply-schema.ts",
+    "db:migrate:sqlite": "tsx src/scripts/migrate-sqlite.ts",
+    "test": "node --test *.test.js && tsx --test src/**/*.test.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "engines": {
-    "node": ">=26.0.0"
+    "node": ">=24.18.0 <25"
+  },
+  "dependencies": {
+    "@fastify/cors": "^11.3.0",
+    "@fastify/formbody": "^8.0.2",
+    "@fastify/rate-limit": "^11.1.0",
+    "fastify": "^5.10.0",
+    "pg": "^8.22.0",
+    "sharp": "^0.35.3"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.0",
+    "@types/pg": "^8.20.0",
+    "tsx": "^4.23.0",
+    "typescript": "^7.0.2"
   }
 }

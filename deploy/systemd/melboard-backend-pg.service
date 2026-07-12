@@ -1,0 +1,27 @@
+[Unit]
+Description=Melboard PostgreSQL backend (migration candidate)
+After=network-online.target postgresql.service
+Wants=network-online.target
+Requires=postgresql.service
+
+[Service]
+Type=simple
+User=melboard
+Group=melboard
+WorkingDirectory=/opt/melboard/backend-pg
+EnvironmentFile=/etc/melboard/backend-pg.env
+ExecStart=/opt/node24/bin/node dist/server.js
+Restart=on-failure
+RestartSec=3
+UMask=0077
+PrivateDevices=true
+PrivateTmp=true
+ProtectControlGroups=true
+ProtectHome=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/melboard/backend-pg
+
+[Install]
+WantedBy=multi-user.target

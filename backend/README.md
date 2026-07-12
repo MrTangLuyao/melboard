@@ -1,22 +1,29 @@
 # 墨大树洞后端
 
-基于 Node.js 内置 SQLite 的轻量后端，提供账号、树洞、回复、关注、消息、举报、封禁和公告接口。
+基于 Fastify、TypeScript 和 PostgreSQL 的后端，提供账号、树洞、回复、关注、消息、举报、封禁和公告接口。
 
 ## 本地启动
 
-需要 Node.js 26 或更高版本。
+需要 Node.js 24 LTS（当前锁定 `24.18.0`）。
 
 ```bash
 cd backend
-PLANA_JWT_SECRET="$(openssl rand -hex 32)" node server.js
+npm ci
+npm run db:schema
+npm run build:pg
+npm run start:pg
 ```
 
-默认监听 `http://localhost:8000`，运行数据保存在 `backend/data/`。该目录中的数据库和上传内容不会被 Git 跟踪。
+默认监听 `http://127.0.0.1:8002`；生产环境通常通过 `PORT=8000` 覆盖。数据库由 `DATABASE_URL` 指定，上传内容保存在 `PLANA_IMAGE_DIR`，均不会被 Git 跟踪。
+
+## PostgreSQL 与 TypeScript
+
+`src/` 是正式后端，包含异步连接池、事务、完整 Schema、旧 SQLite 一次性导入、每用户 50 条系统消息保留、图片 WebP 强压缩和兼容旧前端的 API。完整部署与历史迁移步骤见 [`POSTGRES_MIGRATION.md`](POSTGRES_MIGRATION.md)。`server.js` 只保留为历史迁移参考，不应再用于生产。
 
 本地调试时如需跳过邮箱验证码，可显式加入：
 
 ```bash
-PLANA_EMAIL_VERIFICATION_OPTIONAL=1 PLANA_EMAIL_DEV_CODE=1 node server.js
+PLANA_EMAIL_VERIFICATION_OPTIONAL=1 PLANA_EMAIL_DEV_CODE=1 npm run dev:pg
 ```
 
 这两个开关在 `NODE_ENV=production` 时始终无效。
@@ -27,8 +34,9 @@ PLANA_EMAIL_VERIFICATION_OPTIONAL=1 PLANA_EMAIL_DEV_CODE=1 node server.js
 
 - `PORT`：监听端口，默认 `8000`
 - `HOST`：监听地址，默认 `0.0.0.0`
-- `PLANA_DB_PATH`：SQLite 文件路径
-- `PLANA_DATA_DIR`：数据库及上传目录
+- `DATABASE_URL`：PostgreSQL 连接串，只通过服务器环境文件提供
+- `PLANA_PG_POOL_MAX`：连接池上限，默认 20
+- `PLANA_IMAGE_DIR`：压缩后图片目录
 - `PLANA_FRONTEND_URL`：前端公开地址
 - `PLANA_JWT_SECRET`：Token 签名密钥；生产环境至少 32 个字符
 - `PLANA_EMAIL_LOOKUP_SECRET`：邮箱不可逆索引密钥；生产环境至少 32 个字符，投入使用后不得随意更换
@@ -60,11 +68,11 @@ PLANA_EMAIL_VERIFICATION_OPTIONAL=1 PLANA_EMAIL_DEV_CODE=1 node server.js
 
 ## 数据
 
-首次启动会自动创建空数据库，不会写入演示用户、帖子或公告。备份时应同时备份 SQLite 数据库和 `uploads/`；恢复前应先停止服务。
+服务不会写入演示用户、帖子或公告。首次启动前运行 `npm run db:schema`。备份时应使用 PostgreSQL custom dump，并同时备份 `PLANA_IMAGE_DIR` 与 `/etc/melboard/backend.env`；恢复前应先停止写入。
 
 ## 管理员终端工具
 
-`admin-cli.js` 是仅供服务器终端使用的维护工具，不注册网络路由。生产环境默认读取 `/etc/melboard/backend.env`，本地使用其他配置时可附加 `--env /path/to/backend.env`。
+`admin-cli.js` 是仅供服务器终端使用的 PostgreSQL 维护工具，不注册网络路由。生产环境默认读取 `/etc/melboard/backend.env`，本地使用其他配置时可附加 `--env /path/to/backend.env`。
 
 ```bash
 node admin-cli.js grant-admin <邮箱>
@@ -76,4 +84,4 @@ node admin-cli.js unban <邮箱>
 node admin-cli.js backup [--output /var/backups/melboard]
 ```
 
-备份使用 SQLite 在线一致性快照，不需要停止服务。完整归档包含恢复账号索引所需的生产密钥，因此文件权限固定为 `0600`；下载后必须作为敏感文件保管。
+备份使用 `pg_dump --format=custom` 创建一致性快照。完整归档包含恢复账号索引所需的生产密钥，因此文件权限固定为 `0600`；下载后必须作为敏感文件保管。

@@ -1058,8 +1058,14 @@ body.redesign-ui .r-markdown-switch input:focus {
 .r-comment-main {
   min-width: 0;
   max-height: calc(var(--r-comment-height) - 24px);
-  overflow: auto;
-  overscroll-behavior: contain;
+  overflow: hidden;
+  overscroll-behavior: auto;
+  touch-action: pan-y;
+}
+
+.r-comment-main > div {
+  max-height: 3em;
+  overflow: hidden;
 }
 
 .r-comment-reply {

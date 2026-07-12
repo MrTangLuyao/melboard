@@ -4,7 +4,7 @@ React/Vite 前端，同时包含默认新版界面、`/classic` 经典版和 `/a
 
 ## 开发
 
-需要 Node.js 26 或更高版本及 pnpm。
+需要 Node.js 24 LTS（当前锁定 `24.18.0`）及 pnpm。
 
 ```bash
 pnpm install --frozen-lockfile
