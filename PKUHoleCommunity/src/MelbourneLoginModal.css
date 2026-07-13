@@ -9,7 +9,7 @@
   display: grid;
   place-items: center;
   padding: 18px;
-  animation: mel-login-mask-in 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: mel-login-mask-in 560ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 .mel-login-card {
@@ -22,7 +22,7 @@
   box-shadow: 0 24px 90px rgba(23, 32, 34, 0.24);
   font-family: Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
   transform-origin: 50% calc(50% + 24px);
-  animation: mel-login-card-in 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: mel-login-card-in 960ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .mel-login-card-register {
@@ -253,9 +253,9 @@
   text-align: left;
   cursor: pointer;
   transition:
-    background 180ms ease,
-    border-color 180ms ease,
-    box-shadow 180ms ease;
+    background 360ms ease,
+    border-color 360ms ease,
+    box-shadow 360ms ease;
 }
 
 .mel-register-method::before {
@@ -266,8 +266,8 @@
   border: 2px solid #aebabb;
   border-radius: 50%;
   transition:
-    border-color 180ms ease,
-    box-shadow 180ms ease;
+    border-color 360ms ease,
+    box-shadow 360ms ease;
 }
 
 .mel-register-method span {

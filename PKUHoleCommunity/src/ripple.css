@@ -29,7 +29,7 @@
   /* 跟随宿主文字色：深色背景上是浅涟漪、浅色背景上是深涟漪，都能看清 */
   background-color: currentColor;
   opacity: 0.22;
-  animation: lui-ripple 720ms cubic-bezier(0.2, 0, 0, 1);
+  animation: lui-ripple 1000ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {

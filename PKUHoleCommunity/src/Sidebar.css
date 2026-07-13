@@ -3,7 +3,7 @@
     opacity: 0;
     background-color: black;
     pointer-events: none;
-    transition: opacity 150ms ease-out;
+    transition: opacity 300ms ease-out;
     position: fixed;
     left: 0;
     top: 0;
@@ -58,16 +58,16 @@
 }
 
 .sidebar-on .sidebar, .sidebar-on .sidebar-title {
-    animation: sidebar-fadein .15s cubic-bezier(0.15, 0.4, 0.6, 1);
+    animation: sidebar-fadein .3s cubic-bezier(0.15, 0.4, 0.6, 1);
 }
 .sidebar-off .sidebar, .sidebar-off .sidebar-title {
     visibility: hidden;
     pointer-events: none;
     backdrop-filter: none;
-    animation: sidebar-fadeout .2s cubic-bezier(0.15, 0.4, 0.6, 1);
+    animation: sidebar-fadeout .4s cubic-bezier(0.15, 0.4, 0.6, 1);
 }
 .sidebar-container {
-    animation: sidebar-initial .25s linear; /* skip initial animation */
+    animation: sidebar-initial .5s linear; /* skip initial animation */
 }
 
 @keyframes sidebar-fadeout {

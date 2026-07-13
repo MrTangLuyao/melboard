@@ -323,7 +323,7 @@
 }
 
 .filter-name-bar {
-    animation: slide-in-from-top .15s ease-out;
+    animation: slide-in-from-top .3s ease-out;
     position: sticky;
     top: 1em;
 }

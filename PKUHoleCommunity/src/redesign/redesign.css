@@ -201,6 +201,56 @@ body.redesign-ui select:focus {
   align-content: start;
 }
 
+.r-pull-refresh {
+  --r-pull-distance: 0px;
+  --r-pull-progress: 0;
+  position: fixed;
+  z-index: 80;
+  top: max(4px, env(safe-area-inset-top));
+  left: 50%;
+  width: 42px;
+  height: 42px;
+  display: none;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--r-paper);
+  color: var(--r-primary);
+  box-shadow: 0 3px 10px rgba(20, 32, 34, 0.22), 0 1px 3px rgba(20, 32, 34, 0.16);
+  opacity: var(--r-pull-progress);
+  pointer-events: none;
+  transform: translate3d(-50%, calc(var(--r-pull-distance) - 54px), 0)
+    scale(var(--r-pull-scale));
+  transition: opacity 320ms var(--r-ease-soft), transform 320ms var(--r-ease-soft);
+  will-change: transform, opacity;
+}
+
+.r-pull-refresh svg {
+  width: 30px;
+  height: 30px;
+  transform: rotate(var(--r-pull-rotation));
+}
+
+.r-pull-refresh circle {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 100.54;
+  stroke-dashoffset: var(--r-pull-dash);
+}
+
+.r-pull-refresh.is-refreshing {
+  opacity: 1;
+}
+
+.r-pull-refresh.is-refreshing svg {
+  animation: r-pull-refresh-spin 720ms linear infinite;
+}
+
+.r-pull-refresh.is-refreshing circle {
+  stroke-dashoffset: 24;
+}
+
 .r-top-search {
   display: none;
 }
@@ -354,10 +404,10 @@ body.redesign-ui select:focus {
   cursor: pointer;
   box-shadow: 0 12px 34px rgba(20, 32, 34, 0.055), 0 2px 8px rgba(20, 32, 34, 0.035);
   transition:
-    transform 180ms var(--r-ease-soft),
-    box-shadow 180ms var(--r-ease-soft),
-    background-color 180ms var(--r-ease-soft);
-  animation: r-item-in 440ms var(--r-ease-pop) both;
+    transform 360ms var(--r-ease-soft),
+    box-shadow 360ms var(--r-ease-soft),
+    background-color 360ms var(--r-ease-soft);
+  animation: r-item-in 880ms var(--r-ease-pop) both;
 }
 
 .r-post:hover {
@@ -492,7 +542,7 @@ body.redesign-ui select:focus {
   background: var(--r-paper);
   color: var(--r-primary);
   box-shadow: var(--r-shadow);
-  animation: r-fade-in 220ms var(--r-ease-soft) both;
+  animation: r-fade-in 440ms var(--r-ease-soft) both;
 }
 
 .r-post-actions button {
@@ -735,7 +785,7 @@ body.redesign-ui .r-tag-row button.active {
   cursor: pointer;
   user-select: none;
   transition:
-    transform 220ms var(--r-ease-soft);
+    transform 440ms var(--r-ease-soft);
 }
 
 .r-markdown-switch:active {
@@ -766,7 +816,7 @@ body.redesign-ui .r-markdown-switch input:focus {
   flex: 0 0 auto;
   border-radius: var(--r-control-radius);
   background: #d5e2e0;
-  transition: background 320ms var(--r-ease-soft);
+  transition: background 640ms var(--r-ease-soft);
 }
 
 .r-markdown-knob {
@@ -779,9 +829,9 @@ body.redesign-ui .r-markdown-switch input:focus {
   background: #fff;
   box-shadow: 0 4px 10px rgba(20, 32, 34, 0.16);
   transition:
-    transform 360ms var(--r-ease-pop),
-    background 280ms var(--r-ease-soft),
-    box-shadow 280ms var(--r-ease-soft);
+    transform 720ms var(--r-ease-pop),
+    background 560ms var(--r-ease-soft),
+    box-shadow 560ms var(--r-ease-soft);
 }
 
 .r-markdown-switch.is-on .r-markdown-toggle {
@@ -847,7 +897,7 @@ body.redesign-ui .r-markdown-switch input:focus {
   min-height: 72px;
   display: grid;
   place-items: center;
-  animation: r-fade-in 240ms var(--r-ease-soft) both;
+  animation: r-fade-in 480ms var(--r-ease-soft) both;
 }
 
 .r-feed-skeleton,
@@ -864,7 +914,7 @@ body.redesign-ui .r-markdown-switch input:focus {
   border-radius: var(--r-radius);
   background: var(--r-paper);
   box-shadow: 0 12px 34px rgba(20, 32, 34, 0.04);
-  animation: r-skeleton-pulse 1100ms var(--r-ease-soft) infinite alternate;
+  animation: r-skeleton-pulse 2200ms var(--r-ease-soft) infinite alternate;
 }
 
 .r-skeleton-post {
@@ -905,7 +955,7 @@ body.redesign-ui .r-markdown-switch input:focus {
   padding: 18px;
   background: rgba(23, 32, 34, 0.35);
   backdrop-filter: blur(10px);
-  animation: r-overlay-in 280ms var(--r-ease-soft) both;
+  animation: r-overlay-in 560ms var(--r-ease-soft) both;
 }
 
 .r-dialog {
@@ -921,7 +971,7 @@ body.redesign-ui .r-markdown-switch input:focus {
   background: var(--r-paper);
   box-shadow: 0 24px 90px rgba(23, 32, 34, 0.24);
   transform-origin: 50% calc(50% + 24px);
-  animation: r-dialog-in 480ms var(--r-ease-pop) both;
+  animation: r-dialog-in 960ms var(--r-ease-pop) both;
 }
 
 .r-dialog-wide {
@@ -1011,7 +1061,7 @@ body.redesign-ui .r-markdown-switch input:focus {
   justify-content: center;
   color: var(--r-primary);
   pointer-events: none;
-  animation: r-fade-in 220ms var(--r-ease-soft) both;
+  animation: r-fade-in 440ms var(--r-ease-soft) both;
 }
 
 .r-detail-refresh .r-loading {
@@ -1039,20 +1089,20 @@ body.redesign-ui .r-markdown-switch input:focus {
   gap: 10px;
   align-items: center;
   transition:
-    background-color 180ms var(--r-ease-soft),
-    box-shadow 180ms var(--r-ease-soft);
-  animation: r-item-in 420ms var(--r-ease-pop) both;
+    background-color 360ms var(--r-ease-soft),
+    box-shadow 360ms var(--r-ease-soft);
+  animation: r-item-in 840ms var(--r-ease-pop) both;
 }
 
-.r-comment:nth-child(2) { animation-delay: 35ms; }
-.r-comment:nth-child(3) { animation-delay: 70ms; }
-.r-comment:nth-child(4) { animation-delay: 105ms; }
-.r-comment:nth-child(5) { animation-delay: 140ms; }
+.r-comment:nth-child(2) { animation-delay: 70ms; }
+.r-comment:nth-child(3) { animation-delay: 140ms; }
+.r-comment:nth-child(4) { animation-delay: 210ms; }
+.r-comment:nth-child(5) { animation-delay: 280ms; }
 
 .r-comment-focus {
   background: var(--r-primary-soft);
   box-shadow: 0 0 0 4px rgba(20, 95, 99, 0.12);
-  animation: r-item-in 420ms var(--r-ease-pop) both, r-target-pulse 980ms 430ms var(--r-ease-soft) both;
+  animation: r-item-in 840ms var(--r-ease-pop) both, r-target-pulse 1960ms 860ms var(--r-ease-soft) both;
 }
 
 .r-comment-main {
@@ -1080,10 +1130,10 @@ body.redesign-ui .r-markdown-switch input:focus {
   font-weight: 850;
   opacity: 0.72;
   transition:
-    background-color 180ms var(--r-ease-soft),
-    color 180ms var(--r-ease-soft),
-    opacity 180ms var(--r-ease-soft),
-    transform 160ms var(--r-ease-soft);
+    background-color 360ms var(--r-ease-soft),
+    color 360ms var(--r-ease-soft),
+    opacity 360ms var(--r-ease-soft),
+    transform 320ms var(--r-ease-soft);
 }
 
 .r-comment-reply:hover,
@@ -1566,6 +1616,10 @@ body.redesign-ui.root-dark-mode .r-tag-row button.active {
 }
 
 @media (max-width: 820px), (max-aspect-ratio: 4 / 5) {
+  .r-pull-refresh {
+    display: grid;
+  }
+
   body.redesign-ui {
     --r-post-height: 196px;
     --r-comment-height: 116px;
@@ -1715,9 +1769,9 @@ body.redesign-ui.root-dark-mode .r-tag-row button.active {
     resize: none;
     border-radius: var(--r-control-radius);
     transition:
-      height 320ms var(--r-ease-pop),
-      border-radius 260ms var(--r-ease-soft),
-      box-shadow 220ms var(--r-ease-soft);
+      height 640ms var(--r-ease-pop),
+      border-radius 520ms var(--r-ease-soft),
+      box-shadow 440ms var(--r-ease-soft);
   }
 
   .r-detail-dialog .r-reply:focus-within textarea {
@@ -1802,6 +1856,10 @@ body.redesign-ui.root-dark-mode .r-tag-row button.active {
   }
 }
 
+@keyframes r-pull-refresh-spin {
+  to { transform: rotate(360deg); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .r-overlay,
   .r-dialog,
@@ -1810,6 +1868,12 @@ body.redesign-ui.root-dark-mode .r-tag-row button.active {
   .r-skeleton,
   .r-detail-refresh,
   .r-page-loading {
+    animation: none;
+    transition: none;
+  }
+
+  .r-pull-refresh,
+  .r-pull-refresh svg {
     animation: none;
     transition: none;
   }

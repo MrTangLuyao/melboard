@@ -74,6 +74,119 @@ function FeedSkeleton() {
   );
 }
 
+function PullToRefresh({ onRefresh, disabled = false }) {
+  const [distance, setDistance] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+  const distanceRef = useRef(0);
+  const gestureRef = useRef(null);
+  const refreshRef = useRef(onRefresh);
+  const refreshingRef = useRef(false);
+  const threshold = 72;
+
+  useEffect(() => {
+    refreshRef.current = onRefresh;
+  }, [onRefresh]);
+
+  useEffect(() => {
+    const isMobile = () => window.matchMedia('(max-width: 820px), (max-aspect-ratio: 4 / 5)').matches;
+    const updateDistance = (value) => {
+      distanceRef.current = value;
+      setDistance(value);
+    };
+    const resetGesture = () => {
+      gestureRef.current = null;
+      if (!refreshingRef.current) updateDistance(0);
+    };
+    const start = (event) => {
+      const target = event.target;
+      const isBlockedTarget =
+        target &&
+        typeof target.closest === 'function' &&
+        target.closest('input, textarea, select, [contenteditable="true"], .r-overlay');
+      if (
+        disabled ||
+        refreshingRef.current ||
+        !isMobile() ||
+        window.scrollY > 0 ||
+        event.touches.length !== 1 ||
+        isBlockedTarget
+      ) return;
+      const touch = event.touches[0];
+      gestureRef.current = { x: touch.clientX, y: touch.clientY, pulling: false };
+    };
+    const move = (event) => {
+      const gesture = gestureRef.current;
+      if (!gesture || event.touches.length !== 1) return;
+      const touch = event.touches[0];
+      const dx = touch.clientX - gesture.x;
+      const dy = touch.clientY - gesture.y;
+      if (!gesture.pulling) {
+        if (Math.abs(dx) > Math.abs(dy) || dy <= 4) return;
+        gesture.pulling = true;
+      }
+      if (dy <= 0 || window.scrollY > 0) {
+        resetGesture();
+        return;
+      }
+      event.preventDefault();
+      updateDistance(Math.min(104, dy * 0.46));
+    };
+    const finish = () => {
+      const gesture = gestureRef.current;
+      gestureRef.current = null;
+      if (!gesture || !gesture.pulling || refreshingRef.current) {
+        updateDistance(0);
+        return;
+      }
+      if (distanceRef.current < threshold) {
+        updateDistance(0);
+        return;
+      }
+      refreshingRef.current = true;
+      setRefreshing(true);
+      updateDistance(64);
+      Promise.resolve(refreshRef.current && refreshRef.current())
+        .finally(() => {
+          refreshingRef.current = false;
+          setRefreshing(false);
+          updateDistance(0);
+        });
+    };
+
+    document.addEventListener('touchstart', start, { passive: true });
+    document.addEventListener('touchmove', move, { passive: false });
+    document.addEventListener('touchend', finish, { passive: true });
+    document.addEventListener('touchcancel', resetGesture, { passive: true });
+    return () => {
+      document.removeEventListener('touchstart', start);
+      document.removeEventListener('touchmove', move);
+      document.removeEventListener('touchend', finish);
+      document.removeEventListener('touchcancel', resetGesture);
+    };
+  }, [disabled]);
+
+  const progress = Math.min(1, distance / threshold);
+  return (
+    <div
+      className={`r-pull-refresh${refreshing ? ' is-refreshing' : ''}${distance > 0 ? ' is-visible' : ''}`}
+      style={{
+        '--r-pull-distance': `${distance}px`,
+        '--r-pull-progress': progress,
+        '--r-pull-scale': 0.72 + progress * 0.28,
+        '--r-pull-rotation': `${progress * 240}deg`,
+        '--r-pull-dash': 100.54 - 78 * progress,
+      }}
+      role="status"
+      aria-label={refreshing ? '正在刷新' : '下拉刷新'}
+      aria-hidden={!refreshing && distance === 0}
+    >
+      <svg viewBox="0 0 44 44" aria-hidden="true">
+        <circle cx="22" cy="22" r="16" />
+      </svg>
+    </div>
+  );
+}
+
 function pidFromQuery(query) {
   const match = String(query || '').trim().match(/^#?(\d+)$/);
   return match ? Number(match[1]) : null;
@@ -204,7 +317,7 @@ function LoginGate({ onDone }) {
   );
 }
 
-function Shell({ tab, setTab, user, onCompose, onAdmin, onSearchOpen, children }) {
+function Shell({ tab, setTab, user, onCompose, onAdmin, onSearchOpen, onRefresh, refreshDisabled, children }) {
   const nav = [
     ['latest', '树洞'],
     ['following', '关注'],
@@ -213,6 +326,7 @@ function Shell({ tab, setTab, user, onCompose, onAdmin, onSearchOpen, children }
   ];
   return (
     <div className="r-app">
+      <PullToRefresh onRefresh={onRefresh} disabled={refreshDisabled} />
       <header className="r-top">
         <button className="r-brand" onClick={() => setTab('latest')}>
           <img className="r-logo" src={treeholeLogo} alt="" />
@@ -1007,6 +1121,20 @@ export function RedesignApp() {
     load({ reset: true, nextMode: 'latest', nextQuery: '', nextTag: '' });
   };
 
+  const refreshCurrentFeed = () => {
+    if (tab === 'following') {
+      return load({ reset: true, preserve: true, nextMode: 'following' });
+    }
+    return load({
+      reset: true,
+      preserve: true,
+      nextPage: 1,
+      nextMode: mode,
+      nextQuery: query,
+      nextTag: tag,
+    });
+  };
+
   if (!token) {
     return <LoginGate onDone={(nextToken, nextUser) => { setToken(nextToken); setUser(nextUser); }} />;
   }
@@ -1022,6 +1150,14 @@ export function RedesignApp() {
       onCompose={() => setComposerOpen(true)}
       onAdmin={() => { window.location.href = '/admin-modern'; }}
       onSearchOpen={() => setSearchOpen(true)}
+      onRefresh={refreshCurrentFeed}
+      refreshDisabled={
+        loading ||
+        !!detailPid ||
+        composerOpen ||
+        searchOpen ||
+        (tab !== 'latest' && tab !== 'following')
+      }
     >
       {tab === 'latest' && (
         <>

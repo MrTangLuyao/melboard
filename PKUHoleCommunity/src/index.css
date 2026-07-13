@@ -38,7 +38,7 @@ a {
    box-decoration-break 让换行的长链接每段都有独立圆角底色。 */
 a:not(.no-underline) {
     border-radius: 5px;
-    transition: background-color .14s ease;
+    transition: background-color .28s ease;
     /* 把 padding/负 margin 常驻在基础态，hover 只改底色，避免 hover 时盒子变大导致图标/文字位移 */
     padding: .12em .4em;
     margin: 0 -.4em;
@@ -72,7 +72,7 @@ button, .button {
     border: 1px solid black;
     line-height: 2em;
     margin: 0 .5rem;
-    transition: background-color .14s ease, box-shadow .14s ease;
+    transition: background-color .28s ease, box-shadow .28s ease;
 }
 
 .root-dark-mode button, .root-dark-mode .button {

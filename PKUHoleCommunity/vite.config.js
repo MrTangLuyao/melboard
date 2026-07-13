@@ -33,22 +33,22 @@ export default defineConfig({
         name: '墨大树洞',
         icons: [
           {
-            src: 'static/favicon/256.png',
+            src: 'static/favicon/melboard-v3-256.png',
             sizes: '256x256',
             type: 'image/png',
           },
           {
-            src: 'static/favicon/192.png',
+            src: 'static/favicon/melboard-v3-192.png',
             sizes: '192x192',
             type: 'image/png',
           },
           {
-            src: 'static/favicon/512.png',
+            src: 'static/favicon/melboard-v3-512.png',
             sizes: '512x512',
             type: 'image/png',
           },
           {
-            src: 'static/favicon/512.png',
+            src: 'static/favicon/melboard-v3-512.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'maskable',

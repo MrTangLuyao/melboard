@@ -6,7 +6,7 @@
  * cursor:pointer 的元素。
  *
  * 适配点：
- * - 事件委托：监听 document 的 pointerdown，向上找最近的「可点宿主」。
+ * - 事件委托：记录 pointerdown，并在 pointerup 时确认它是点击而不是滑动。
  *   因此 React 重渲染、portal 弹窗、动态出现的元素都自动生效，无需逐个绑定。
  * - 不修改任何元素内容；只在宿主里临时插一个 <span> 动画节点，结束即移除。
  * - 裁剪是「按需、临时」的：按下时才把宿主临时设为 position:relative + overflow:hidden
@@ -19,7 +19,9 @@
  */
 const INTERACTIVE =
   'a, button, .button, [role="button"], summary, .clickable, .flow-item-row-with-prompt, .r-post, .r-message.clickable, [data-ripple]';
-const DURATION = 720;
+const DURATION = 1000;
+const TAP_MOVE_TOLERANCE = 10;
+const TAP_MAX_DURATION = 700;
 
 function prefersReducedMotion() {
   return (
@@ -131,20 +133,86 @@ function init() {
   if (window.__luiRippleBound) return; // 防止 HMR / 重复引入时重复绑定
   window.__luiRippleBound = true;
 
+  let pendingTap = null;
+
+  const clearPendingTap = () => {
+    pendingTap = null;
+  };
+
   document.addEventListener(
     'pointerdown',
     (event) => {
-      if (event.button != null && event.button !== 0) return; // 仅主键
+      if ((event.button != null && event.button !== 0) || event.isPrimary === false) return;
       const host = findHost(event.target);
-      if (host) spawnRipple(host, event.clientX, event.clientY);
+      pendingTap = host
+        ? {
+            pointerId: event.pointerId,
+            host,
+            x: event.clientX,
+            y: event.clientY,
+            startedAt: performance.now(),
+            moved: false,
+          }
+        : null;
     },
-    true, // capture：即使内部 stopPropagation 也能触发
+    true,
+  );
+
+  document.addEventListener(
+    'pointermove',
+    (event) => {
+      if (!pendingTap || pendingTap.pointerId !== event.pointerId) return;
+      const distance = Math.hypot(event.clientX - pendingTap.x, event.clientY - pendingTap.y);
+      if (distance > TAP_MOVE_TOLERANCE) pendingTap.moved = true;
+    },
+    true,
+  );
+
+  document.addEventListener(
+    'pointerup',
+    (event) => {
+      if (!pendingTap || pendingTap.pointerId !== event.pointerId) return;
+      const tap = pendingTap;
+      clearPendingTap();
+
+      const distance = Math.hypot(event.clientX - tap.x, event.clientY - tap.y);
+      const elapsed = performance.now() - tap.startedAt;
+      const releaseHost = findHost(event.target);
+      const releasedInside = releaseHost === tap.host || tap.host.contains(event.target);
+      if (
+        !tap.moved &&
+        distance <= TAP_MOVE_TOLERANCE &&
+        elapsed <= TAP_MAX_DURATION &&
+        releasedInside
+      ) {
+        spawnRipple(tap.host, tap.x, tap.y);
+      }
+    },
+    true,
+  );
+
+  document.addEventListener('pointercancel', clearPendingTap, true);
+
+  // 键盘触发的 click 没有 pointer 序列，在控件中心补一个涟漪。
+  document.addEventListener(
+    'click',
+    (event) => {
+      if (event.detail !== 0) return;
+      const host = findHost(event.target);
+      if (host) spawnRipple(host, null, null);
+    },
+    true,
   );
 
   // 关键：离开 / 回到页面时清空涟漪，避免被冻结的动画在返回时继续
-  document.addEventListener('visibilitychange', clearAllRipples);
-  window.addEventListener('pagehide', clearAllRipples);
-  window.addEventListener('pageshow', clearAllRipples);
+  const clearInteractionState = () => {
+    clearPendingTap();
+    clearAllRipples();
+  };
+  document.addEventListener('visibilitychange', clearInteractionState);
+  window.addEventListener('blur', clearPendingTap);
+  window.addEventListener('pagehide', clearInteractionState);
+  window.addEventListener('pageshow', clearInteractionState);
 }
 
 init();
