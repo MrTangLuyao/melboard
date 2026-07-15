@@ -6,6 +6,7 @@ import { checkForAppUpdate } from '../appUpdate';
 import { MelbourneLoginModal } from '../MelbourneLoginModal';
 import treeholeLogo from '../infrastructure/appicon/melbourne-treehole.svg';
 import { RedesignAPI, IMAGE_BASE, isAdminToken } from './api';
+import { CampusMap } from './CampusMap';
 import { ToggleSwitch } from './ToggleSwitch';
 import './redesign.css';
 
@@ -320,12 +321,13 @@ function LoginGate({ onDone }) {
 function Shell({ tab, setTab, user, onCompose, onAdmin, onSearchOpen, onRefresh, refreshDisabled, children }) {
   const nav = [
     ['latest', '树洞'],
+    ['map', '地图'],
     ['following', '关注'],
     ['messages', '消息'],
     ['account', '账户'],
   ];
   return (
-    <div className="r-app">
+    <div className={`r-app${tab === 'map' ? ' r-app-map' : ''}`}>
       <PullToRefresh onRefresh={onRefresh} disabled={refreshDisabled} />
       <header className="r-top">
         <button className="r-brand" onClick={() => setTab('latest')}>
@@ -343,7 +345,7 @@ function Shell({ tab, setTab, user, onCompose, onAdmin, onSearchOpen, onRefresh,
           <button className="r-primary" onClick={onCompose}>发布</button>
         </div>
       </header>
-      <main className="r-main">{children}</main>
+      <main className={`r-main${tab === 'map' ? ' r-main-map' : ''}`}>{children}</main>
       <nav className="r-mobile-nav">
         {nav.map(([key, label]) => (
           <button key={key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}>{label}</button>
@@ -1018,6 +1020,7 @@ export function RedesignApp() {
   const [detailFloor, setDetailFloor] = useState(null);
   const [composerOpen, setComposerOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const mapSearchRef = useRef(null);
   const admin = isAdminToken(token);
 
   const refreshUser = async (nextToken = token) => {
@@ -1149,7 +1152,14 @@ export function RedesignApp() {
       user={user}
       onCompose={() => setComposerOpen(true)}
       onAdmin={() => { window.location.href = '/admin-modern'; }}
-      onSearchOpen={() => setSearchOpen(true)}
+      onSearchOpen={() => {
+        if (tab === 'map') {
+          mapSearchRef.current?.focus();
+          mapSearchRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          return;
+        }
+        setSearchOpen(true);
+      }}
       onRefresh={refreshCurrentFeed}
       refreshDisabled={
         loading ||
@@ -1188,6 +1198,7 @@ export function RedesignApp() {
           {!loading && !posts.length && <div className="r-empty">还没有关注</div>}
         </section>
       )}
+      {tab === 'map' && <CampusMap searchInputRef={mapSearchRef} />}
       {tab === 'messages' && <MessagesView token={token} onOpenPost={(pid) => { setDetailPid(pid); setDetailFloor(null); }} />}
       {tab === 'account' && <AccountView token={token} user={user} setToken={setToken} refreshUser={refreshUser} config={config} setConfig={setConfig} />}
       {searchOpen && <SearchDialog query={query} setQuery={setQuery} tag={tag} setTag={setTag} onSearch={doSearch} onReset={resetFeed} onClose={() => setSearchOpen(false)} />}
